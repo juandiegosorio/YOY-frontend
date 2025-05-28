@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
-import { 
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import {
   Calendar,
   Dumbbell,
   MessageSquare,
@@ -17,15 +17,35 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "@/components/ui/use-toast";
 
-export default function PatientLayout() {
+interface PatientLayoutProps {
+  children: React.ReactNode;
+}
+
+export default function PatientLayout({ children }: PatientLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { logout } = useAuth();
 
   const handleLogout = () => {
-    // In a real app, you would handle logout logic here
-    navigate("/");
+    try {
+      logout();
+      navigate("/"); // Redirect to home page
+      toast({
+        title: "Sesión cerrada",
+        description: "Has cerrado sesión correctamente",
+      });
+    } catch (error) {
+      toast({
+        title: "Error al cerrar sesión",
+        description: "No se pudo cerrar sesión correctamente",
+        variant: "destructive",
+      });
+      console.error("Error logging out:", error);
+    }
   };
 
   const navLinks = [
@@ -49,6 +69,12 @@ export default function PatientLayout() {
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
   };
+
+  // Get user profile picture from localStorage
+  const userPicture = localStorage.getItem('user_picture') || '/placeholder.svg';
+  // Get user name initials for avatar fallback
+  const userName = localStorage.getItem('user_name') || 'Paciente';
+  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase();
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -86,8 +112,8 @@ export default function PatientLayout() {
                 <DropdownMenuTrigger asChild>
                   <button className="outline-none">
                     <Avatar>
-                      <AvatarImage src="/placeholder.svg" alt="Perfil" />
-                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">PC</AvatarFallback>
+                      <AvatarImage src={userPicture} alt="Perfil" />
+                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">{userInitials}</AvatarFallback>
                     </Avatar>
                   </button>
                 </DropdownMenuTrigger>
@@ -140,14 +166,12 @@ export default function PatientLayout() {
           </div>
         </div>
 
-        {/* Mobile menu */}
-        <div
-          className={`md:hidden transition-all duration-300 ease-in-out ${
-            isMenuOpen
-              ? "max-h-screen opacity-100"
-              : "max-h-0 opacity-0 overflow-hidden"
-          }`}
-        >
+        {/* Mobile Navigation */}
+        <div className={`md:hidden transition-all duration-300 ease-in-out ${
+          isMenuOpen
+            ? "max-h-screen opacity-100"
+            : "max-h-0 opacity-0 overflow-hidden"
+        }`}>
           <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-green border-b border-therapy-blue">
             {navLinks.map((link) => (
               <Link
@@ -185,7 +209,7 @@ export default function PatientLayout() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-6 bg-white">
-        <Outlet />
+        {children}
       </main>
 
       <Footer />

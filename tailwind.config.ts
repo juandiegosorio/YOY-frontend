@@ -57,7 +57,7 @@ export default {
           purple: "#CC5EFF",
           orange: "#FF6914",
           yellow: "#FFFF21",
-          green: "#52E44F",
+          green: "#40ff7b",
           blue: "#3C6AA9",
         },
       },

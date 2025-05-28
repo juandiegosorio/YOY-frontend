@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { 
   Users, 
   FileText, 
@@ -18,17 +18,37 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "@/components/ui/use-toast";
 
-const TherapistLayout = () => {
+interface TherapistLayoutProps {
+  children: React.ReactNode;
+}
+
+const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { logout } = useAuth();
   
   const handleLogout = () => {
-    // In a real app, you would handle logout logic here
-    navigate("/");
+    try {
+      logout();
+      navigate("/"); // Return to home page
+      toast({
+        title: "Sesión cerrada",
+        description: "Has cerrado sesión correctamente",
+      });
+    } catch (error) {
+      toast({
+        title: "Error al cerrar sesión",
+        description: "No se pudo cerrar sesión correctamente",
+        variant: "destructive",
+      });
+      console.error("Error al cerrar sesión:", error);
+    }
   };
-
+  
   const navLinks = [
     { 
       title: "Mis pacientes", 
@@ -47,7 +67,7 @@ const TherapistLayout = () => {
     },
     { 
       title: "Banco de ejercicios", 
-      path: "/dashboard/terapeuta/banco-ejercicios", 
+      path: "/dashboard/terapeuta/ejercicios", 
       icon: <Search className="h-5 w-5 mr-2" /> 
     },
   ];
@@ -55,6 +75,12 @@ const TherapistLayout = () => {
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
   };
+
+  // Get user profile picture from localStorage
+  const userPicture = localStorage.getItem('user_picture') || '/placeholder.svg';
+  // Get user name initials for avatar fallback
+  const userName = localStorage.getItem('user_name') || 'Terapeuta';
+  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase();
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -92,8 +118,8 @@ const TherapistLayout = () => {
                 <DropdownMenuTrigger asChild>
                   <button className="outline-none">
                     <Avatar>
-                      <AvatarImage src="/placeholder.svg" alt="Perfil" />
-                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">TR</AvatarFallback>
+                      <AvatarImage src={userPicture} alt="Perfil" />
+                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">{userInitials}</AvatarFallback>
                     </Avatar>
                   </button>
                 </DropdownMenuTrigger>
@@ -191,7 +217,7 @@ const TherapistLayout = () => {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-6 bg-therapy-teal/10">
-        <Outlet />
+        {children}
       </main>
 
       <Footer />

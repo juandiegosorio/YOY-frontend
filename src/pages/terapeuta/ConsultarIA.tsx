@@ -33,43 +33,58 @@ const ConsultarIA = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSendMessage = () => {
+  const USER_ID = "31c5a0ef-5868-43a1-9c80-290cab64316d"; // <- en producción, viene del auth
+
+  const handleSendMessage = async () => {
     if (!inputMessage.trim()) return;
-    
-    // Add user message
+
     const userMessage: Message = {
       id: messages.length + 1,
       content: inputMessage,
-      role: 'user',
+      role: "user",
       timestamp: new Date(),
     };
-    
-    setMessages(prev => [...prev, userMessage]);
+
+    setMessages((prev) => [...prev, userMessage]);
     setInputMessage("");
     setIsLoading(true);
-    
-    // Simulate AI response after a delay
-    setTimeout(() => {
-      const mockResponses = [
-        "Basado en lo que me cuentas, podría ser útil considerar técnicas de terapia cognitivo-conductual para este caso. Este enfoque ha mostrado buenos resultados en situaciones similares.",
-        "Para ese tipo de situación, te recomendaría considerar ejercicios de mindfulness y autorregulación emocional. Estos podrían ayudar al paciente a desarrollar mayor conciencia sobre sus patrones de pensamiento.",
-        "Es importante recordar que cada paciente es único. En este caso, podría ser beneficioso explorar más sobre su historia familiar y relaciones interpersonales para entender mejor el contexto de sus dificultades actuales.",
-        "Los síntomas que describes podrían estar relacionados con varios factores. Te sugeriría evaluar tanto aspectos psicológicos como posibles influencias fisiológicas o ambientales que puedan estar contribuyendo.",
-        "Esa es una observación muy pertinente. Considerando el progreso descrito, podría ser momento de ajustar el plan terapéutico para enfocarse más en estrategias de prevención de recaídas y fortalecimiento de logros.",
-      ];
-      
-      const randomResponse = mockResponses[Math.floor(Math.random() * mockResponses.length)];
-      
+
+    try {
+      const response = await fetch("https://juandiegosorio.app.n8n.cloud/webhook/consulta-terapeuta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: USER_ID,
+          message: inputMessage,
+        }),
+      });
+
+      if (!response.ok) throw new Error("Error al consultar la IA");
+
+      const data = await response.json();
+
       const assistantMessage: Message = {
         id: messages.length + 2,
-        content: randomResponse,
-        role: 'assistant',
+        content: data.output || "No se pudo obtener respuesta.",
+        role: "assistant",
         timestamp: new Date(),
       };
-      
-      setMessages(prev => [...prev, assistantMessage]);
+
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (error) {
+      console.error("Error:", error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: messages.length + 2,
+          content: "Hubo un error al consultar la IA.",
+          role: "assistant",
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

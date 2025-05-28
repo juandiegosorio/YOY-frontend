@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,45 +8,119 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Pencil, Save } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { apiGet, apiPut } from "@/lib/api";
 
-// Mock profile data
-const mockProfile = {
-  nombre: "Dr. Juan Pérez",
-  email: "terapeuta@test.com",
-  especialidad: "Psicología Clínica",
-  licencia: "PSI-12345",
-  telefono: "+34 600 123 456",
-  direccion: "Calle Principal 123, Madrid",
-  biografia: "Psicólogo clínico con más de 10 años de experiencia en el tratamiento de trastornos de ansiedad y depresión. Especializado en terapia cognitivo-conductual y mindfulness.",
-  estudios: [
-    { id: 1, titulo: "Doctorado en Psicología Clínica", institucion: "Universidad Complutense de Madrid", año: "2015" },
-    { id: 2, titulo: "Máster en Terapia Cognitivo-Conductual", institucion: "Universidad Autónoma de Barcelona", año: "2010" },
-    { id: 3, titulo: "Licenciatura en Psicología", institucion: "Universidad de Valencia", año: "2008" }
-  ],
-  certificaciones: [
-    { id: 1, titulo: "Certificación en EMDR", institucion: "Asociación EMDR España", año: "2018" },
-    { id: 2, titulo: "Certificación en Mindfulness", institucion: "Instituto de Mindfulness", año: "2016" }
-  ]
-};
+interface Profile {
+  nombre: string;
+  email: string;
+  especialidad: string;
+  licencia: string;
+  telefono: string;
+  direccion: string;
+  biografia: string;
+  estudios: Array<{
+    id: number;
+    titulo: string;
+    institucion: string;
+    año: string;
+  }>;
+  certificaciones: Array<{
+    id: number;
+    titulo: string;
+    institucion: string;
+    año: string;
+  }>;
+}
 
 const PerfilTerapeuta = () => {
-  const [profile, setProfile] = useState(mockProfile);
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editedProfile, setEditedProfile] = useState(mockProfile);
+  const [editedProfile, setEditedProfile] = useState<Profile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+  const fetchProfile = async () => {
+    try {
+      const data = await apiGet('/api/terapeuta/perfil');
+      
+      setProfile({
+        nombre: data.name || '',
+        email: data.email || '',
+        especialidad: data.especialidad || '',
+        licencia: data.licencia || '',
+        telefono: data.telefono || '',
+        direccion: data.direccion || '',
+        biografia: data.biografia || '',
+        estudios: data.estudios || [],
+        certificaciones: data.certificaciones || []
+      });
+      setEditedProfile({
+        nombre: data.name || '',
+        email: data.email || '',
+        especialidad: data.especialidad || '',
+        licencia: data.licencia || '',
+        telefono: data.telefono || '',
+        direccion: data.direccion || '',
+        biografia: data.biografia || '',
+        estudios: data.estudios || [],
+        certificaciones: data.certificaciones || []
+      });
+    } catch (error) {
+      console.error('Error:', error);
+      toast({
+        title: "Error",
+        description: "No se pudo cargar el perfil",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleEditProfile = () => {
     setIsEditing(true);
     setEditedProfile(profile);
   };
-
-  const handleSaveProfile = () => {
-    setProfile(editedProfile);
-    setIsEditing(false);
-    
-    toast({
-      title: "Perfil actualizado",
-      description: "Tus cambios han sido guardados correctamente.",
-    });
+  const handleSaveProfile = async () => {
+    try {
+      const data = await apiPut('/api/terapeuta/perfil', {
+        especialidad: editedProfile?.especialidad,
+        licencia: editedProfile?.licencia,
+        telefono: editedProfile?.telefono,
+        direccion: editedProfile?.direccion,
+        biografia: editedProfile?.biografia,
+        estudios: editedProfile?.estudios,
+        certificaciones: editedProfile?.certificaciones
+      });
+      
+      setProfile({
+        ...profile!,
+        especialidad: data.especialidad,
+        licencia: data.licencia,
+        telefono: data.telefono,
+        direccion: data.direccion,
+        biografia: data.biografia,
+        estudios: data.estudios,
+        certificaciones: data.certificaciones
+      });
+      setIsEditing(false);
+      
+      toast({
+        title: "Perfil actualizado",
+        description: "Tus cambios han sido guardados correctamente.",
+      });
+    } catch (error) {
+      console.error('Error:', error);
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el perfil",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCancelEdit = () => {
@@ -56,11 +129,19 @@ const PerfilTerapeuta = () => {
   };
 
   const handleInputChange = (field: string, value: string) => {
-    setEditedProfile({
-      ...editedProfile,
+    setEditedProfile(prev => prev ? {
+      ...prev,
       [field]: value
-    });
+    } : null);
   };
+
+  if (isLoading) {
+    return <div>Cargando perfil...</div>;
+  }
+
+  if (!profile) {
+    return <div>No se pudo cargar el perfil</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -90,22 +171,17 @@ const PerfilTerapeuta = () => {
           <TabsTrigger value="formacion">Formación</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="informacion" className="mt-6">
+        <TabsContent value="informacion">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="md:col-span-1">
               <CardHeader className="flex flex-col items-center">
                 <div className="relative">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src="/placeholder.svg" alt="Foto de perfil" />
-                    <AvatarFallback className="text-2xl">JP</AvatarFallback>
+                    <AvatarImage src={user?.picture || "/placeholder.svg"} alt="Foto de perfil" />
+                    <AvatarFallback className="text-2xl">
+                      {profile.nombre.split(' ').map(n => n[0]).join('').toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
-                  {isEditing && (
-                    <div className="absolute bottom-0 right-0">
-                      <Button size="icon" variant="outline" className="h-8 w-8 rounded-full">
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
                 </div>
                 <CardTitle className="mt-4 text-center">{profile.nombre}</CardTitle>
                 <CardDescription className="text-center">{profile.especialidad}</CardDescription>
@@ -121,29 +197,12 @@ const PerfilTerapeuta = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="nombre">Nombre completo</Label>
-                    {isEditing ? (
-                      <Input
-                        id="nombre"
-                        value={editedProfile.nombre}
-                        onChange={(e) => handleInputChange("nombre", e.target.value)}
-                      />
-                    ) : (
-                      <div className="p-2 border rounded bg-gray-50">{profile.nombre}</div>
-                    )}
+                    <div className="p-2 border rounded bg-gray-50">{profile.nombre}</div>
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="email">Correo electrónico</Label>
-                    {isEditing ? (
-                      <Input
-                        id="email"
-                        type="email"
-                        value={editedProfile.email}
-                        onChange={(e) => handleInputChange("email", e.target.value)}
-                      />
-                    ) : (
-                      <div className="p-2 border rounded bg-gray-50">{profile.email}</div>
-                    )}
+                    <div className="p-2 border rounded bg-gray-50">{profile.email}</div>
                   </div>
                   
                   <div className="space-y-2">
@@ -151,7 +210,7 @@ const PerfilTerapeuta = () => {
                     {isEditing ? (
                       <Input
                         id="especialidad"
-                        value={editedProfile.especialidad}
+                        value={editedProfile?.especialidad}
                         onChange={(e) => handleInputChange("especialidad", e.target.value)}
                       />
                     ) : (
@@ -164,7 +223,7 @@ const PerfilTerapeuta = () => {
                     {isEditing ? (
                       <Input
                         id="licencia"
-                        value={editedProfile.licencia}
+                        value={editedProfile?.licencia}
                         onChange={(e) => handleInputChange("licencia", e.target.value)}
                       />
                     ) : (
@@ -177,7 +236,7 @@ const PerfilTerapeuta = () => {
                     {isEditing ? (
                       <Input
                         id="telefono"
-                        value={editedProfile.telefono}
+                        value={editedProfile?.telefono}
                         onChange={(e) => handleInputChange("telefono", e.target.value)}
                       />
                     ) : (
@@ -190,7 +249,7 @@ const PerfilTerapeuta = () => {
                     {isEditing ? (
                       <Input
                         id="direccion"
-                        value={editedProfile.direccion}
+                        value={editedProfile?.direccion}
                         onChange={(e) => handleInputChange("direccion", e.target.value)}
                       />
                     ) : (
@@ -204,7 +263,7 @@ const PerfilTerapeuta = () => {
                   {isEditing ? (
                     <Textarea
                       id="biografia"
-                      value={editedProfile.biografia}
+                      value={editedProfile?.biografia}
                       onChange={(e) => handleInputChange("biografia", e.target.value)}
                       className="min-h-[120px]"
                     />
@@ -219,7 +278,7 @@ const PerfilTerapeuta = () => {
           </div>
         </TabsContent>
         
-        <TabsContent value="formacion" className="mt-6">
+        <TabsContent value="formacion">
           <div className="grid grid-cols-1 gap-6">
             <Card>
               <CardHeader>

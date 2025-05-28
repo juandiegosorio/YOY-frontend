@@ -1,10 +1,7 @@
-
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
-  Mic, 
-  Upload, 
-  Check, 
-  Save 
+  Save,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { 
@@ -17,211 +14,497 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { toast } from "@/components/ui/use-toast";
+import { Input } from "@/components/ui/input";
+import { 
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger
+} from "@/components/ui/tabs";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { useAuth } from "@/hooks/useAuth";
+import VideoUpload, { VideoUploadRef } from "@/components/VideoUpload";
+import { apiGet, apiPost, formatDateForAPI } from "@/lib/api";
+import { Patient, PatientFrontend } from "@/types/patient";
 
-// Mock patients for the select dropdown
-const mockPatients = [
-  { id: 1, name: "María García" },
-  { id: 2, name: "Carlos López" },
-  { id: 3, name: "Ana Martínez" },
-];
+// Add type for session type
+type SessionType = "psicoterapia" | "psicodelica";
+
+interface BaseSessionData {
+  paciente_id: number;
+  terapeuta_id: string;
+  fecha: string; // ISO string format for backend
+  numero_sesion: number;
+  tipo_sesion: "psicoterapia" | "psicodelica";
+  video_url?: string;
+}
+
+interface PsicoterapiaSessionData extends BaseSessionData {
+  notas: string;
+  temas_importantes: string;
+}
+
+interface PsicodelicaSessionData extends BaseSessionData {
+  intencion: string;
+  tipo_medicina: string;
+  cantidad: number;
+  observaciones: string;
+}
+
+type SessionData = PsicoterapiaSessionData | PsicodelicaSessionData;
 
 const NuevaSesion = () => {
+  // Ref for video upload component
+  const videoUploadRef = useRef<VideoUploadRef>(null);
+  
+  // Common state
   const [selectedPatient, setSelectedPatient] = useState("");
-  const [notes, setNotes] = useState("");
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [recordingInterval, setRecordingInterval] = useState<number | null>(null);
+  const [patients, setPatients] = useState<PatientFrontend[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [sessionType, setSessionType] = useState<SessionType>("psicoterapia");
+  const [fecha, setFecha] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [numeroSesion, setNumeroSesion] = useState<number>(1);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    if (file) {
-      setUploadedFile(file);
-      toast({
-        title: "Archivo subido",
-        description: `${file.name} ha sido subido correctamente.`
-      });
-    }
+  // Auth context
+  const { user } = useAuth();
+
+  // Psicoterapia specific fields
+  const [notasPsicoterapia, setNotasPsicoterapia] = useState("");
+  const [temasImportantes, setTemasImportantes] = useState("");
+  
+  // Psicodelica specific fields
+  const [intencion, setIntencion] = useState("");
+  const [tipoMedicina, setTipoMedicina] = useState("");
+  const [cantidad, setCantidad] = useState<number | null>(null);
+  const [observaciones, setObservaciones] = useState("");
+  
+  // Video upload state
+  const [videoUrl, setVideoUrl] = useState<string>("");
+  const [isVideoUploading, setIsVideoUploading] = useState(false);
+
+  // Video upload handlers
+  const handleVideoUploadStart = () => {
+    setIsVideoUploading(true);
   };
 
-  const toggleRecording = () => {
-    if (!isRecording) {
-      // Start recording
-      setIsRecording(true);
-      setRecordingTime(0);
-      const interval = window.setInterval(() => {
-        setRecordingTime(prevTime => prevTime + 1);
-      }, 1000);
-      setRecordingInterval(interval);
+  const handleVideoUploadComplete = (uploadedVideoUrl: string, _fileId: string) => {
+    setVideoUrl(uploadedVideoUrl);
+    setIsVideoUploading(false);
+    toast.success("Video subido correctamente");
+  };
+
+  const handleVideoUploadError = (error: string) => {
+    setIsVideoUploading(false);
+    toast.error(`Error al subir el video: ${error}`);
+  };
+
+  // Fetch sessions for a patient and calculate next session number
+  const fetchNextSessionNumber = async (patientId: string) => {
+    try {
+      const sessions = await apiGet(`/sesiones/paciente/${patientId}`);
       
-      toast({
-        title: "Grabación iniciada",
-        description: "La grabación ha comenzado. Habla claramente."
-      });
-    } else {
-      // Stop recording
-      if (recordingInterval) {
-        clearInterval(recordingInterval);
+      if (Array.isArray(sessions) && sessions.length > 0) {
+        // Sessions are ordered by date (desc), so the first one is the most recent
+        // Find the highest session number
+        const maxSessionNumber = Math.max(...sessions.map(session => session.numero_sesion || 0));
+        setNumeroSesion(maxSessionNumber + 1);
+      } else {
+        // No sessions found, start with session 1
+        setNumeroSesion(1);
       }
-      setIsRecording(false);
-      setRecordingInterval(null);
-      
-      toast({
-        title: "Grabación finalizada",
-        description: `Grabación de ${formatTime(recordingTime)} guardada correctamente.`
-      });
-      
-      // In a real app, here you'd save the recording
+    } catch (error) {
+      console.error("Error calculating next session number:", error);
+      // On error, default to session 1
+      setNumeroSesion(1);
     }
   };
 
-  const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  // Reset all form fields
+  const resetAllFields = () => {
+    // Reset common fields
+    setSelectedPatient("");
+    setFecha(format(new Date(), "yyyy-MM-dd"));
+    setNumeroSesion(1);
+    setSessionType("psicoterapia");
+    
+    // Reset psicoterapia fields
+    setNotasPsicoterapia("");
+    setTemasImportantes("");
+    
+    // Reset psicodelica fields
+    setIntencion("");
+    setTipoMedicina("");
+    setCantidad(null);
+    setObservaciones("");
+    
+    // Reset video upload
+    setVideoUrl("");
+    setIsVideoUploading(false);
+    
+    // Reset video upload component
+    if (videoUploadRef.current) {
+      videoUploadRef.current.resetUpload();
+    }
   };
 
-  const handleSaveSession = () => {
+  // Load patients from database
+  useEffect(() => {
+    const fetchPatients = async () => {
+      setLoading(true);
+      try {
+        const data = await apiGet<Patient[]>('/pacientes/');        if (Array.isArray(data)) {
+          console.log("Patients data received:", data);
+          const mappedPatients: PatientFrontend[] = data.map(patient => ({
+            id: patient.id.toString(),
+            nombre: patient.nombre,
+            apellido: patient.apellido,
+            edad: patient.edad,
+            estado_civil: patient.estado_civil,
+            profesion_ocupacion: patient.profesion_ocupacion,
+            nivel_escolaridad: patient.nivel_escolaridad,
+            ha_hecho_terapia: patient.ha_hecho_terapia,
+            ha_hecho_psicodelicos: patient.ha_hecho_psicodelicos,
+            ha_hecho_constelaciones: patient.ha_hecho_constelaciones,
+            propuesta_terapia: patient.propuesta_terapia,
+            tipo_servicio: patient.tipo_servicio,
+            fecha_creacion: patient.fecha_creacion,
+            terapeuta_id: patient.terapeuta_id
+          }));
+          setPatients(mappedPatients);
+        } else {
+          console.error("Received invalid data format:", data);
+          setPatients([]);
+        }
+      } catch (error) {
+        console.error("Error fetching patients:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPatients();
+  }, []);
+
+  // Auto-calculate session number when patient is selected
+  useEffect(() => {
+    if (selectedPatient) {
+      fetchNextSessionNumber(selectedPatient);
+    } else {
+      // Reset to 1 when no patient is selected
+      setNumeroSesion(1);
+    }
+  }, [selectedPatient]);
+
+  const handleSaveSession = async () => {
+    console.log("handleSaveSession called");
+    console.log("Selected patient:", selectedPatient);
+    console.log("Session type:", sessionType);
+    console.log("User:", user);
+    
     if (!selectedPatient) {
-      toast({
-        title: "Error",
-        description: "Por favor, selecciona un paciente antes de guardar la sesión.",
-        variant: "destructive"
-      });
+      toast.error("Por favor, selecciona un paciente");
       return;
     }
 
-    toast({
-      title: "Sesión guardada",
-      description: "La nueva sesión ha sido guardada correctamente."
-    });
-
-    // Reset the form
-    setNotes("");
-    setUploadedFile(null);
-    setIsRecording(false);
-    if (recordingInterval) {
-      clearInterval(recordingInterval);
+    // Validate required fields based on session type
+    if (sessionType === "psicoterapia") {
+      console.log("Validating psicoterapia fields:", { notasPsicoterapia });
+      if (!notasPsicoterapia.trim()) {
+        toast.error("Las notas son requeridas para sesiones de psicoterapia");
+        return;
+      }
+    } else if (sessionType === "psicodelica") {
+      console.log("Validating psicodelica fields:", { intencion, tipoMedicina });
+      if (!intencion.trim() || !tipoMedicina.trim()) {
+        toast.error("La intención y tipo de medicina son requeridos para sesiones psicodélicas");
+        return;
+      }
     }
-    setRecordingTime(0);
-    setRecordingInterval(null);
+
+    try {
+      console.log("Starting session save process...");
+      setLoading(true);
+      
+      // Validate terapeuta_id
+      if (!user?.id) {
+        console.log("User ID validation failed:", user);
+        toast.error("No se pudo obtener la información del terapeuta. Por favor, vuelve a iniciar sesión.");
+        return;
+      }
+      
+      console.log("Creating session with user ID:", user.id);
+      
+      const sessionData: SessionData = {
+        paciente_id: parseInt(selectedPatient),
+        terapeuta_id: user?.id || "",
+        fecha: formatDateForAPI(fecha), // Convert date to full datetime format
+        numero_sesion: numeroSesion,
+        tipo_sesion: sessionType,
+        video_url: videoUrl || undefined,
+        ...(sessionType === "psicoterapia" ? {
+          notas: notasPsicoterapia,
+          temas_importantes: temasImportantes
+        } : {
+          intencion,
+          tipo_medicina: tipoMedicina,
+          cantidad: cantidad || 0,
+          observaciones
+        })
+      };
+
+      console.log("Session data to send:", sessionData);
+
+      await apiPost('/sesiones/', sessionData);
+
+      console.log("✅ Session saved successfully! About to show toast...");
+      
+      // Show success notification with more details
+      const patientName = patients.find(p => p.id === selectedPatient)?.nombre || 'el paciente';
+      console.log("Patient name for toast:", patientName);
+      
+      toast.success(`¡Sesión guardada exitosamente!`, {
+        description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
+        duration: 4000,
+      });
+      
+      console.log("✅ Toast called, about to reset fields...");
+
+      // Reset all form fields
+      resetAllFields();
+      
+      console.log("✅ Fields reset complete");
+      
+    } catch (error) {
+      console.error('Error saving session:', error);
+      let errorMessage = "No se pudo guardar la sesión";
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
+      toast.error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-therapy-navy">Nueva Sesión</h1>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="patient-select">Seleccionar paciente</Label>
-            <Select 
-              value={selectedPatient} 
-              onValueChange={setSelectedPatient}
-            >
-              <SelectTrigger id="patient-select" className="w-full">
-                <SelectValue placeholder="Selecciona un paciente" />
-              </SelectTrigger>
-              <SelectContent>
-                {mockPatients.map(patient => (
-                  <SelectItem key={patient.id} value={patient.id.toString()}>
-                    {patient.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="session-notes">Notas de la sesión</Label>
-            <Textarea
-              id="session-notes"
-              placeholder="Escribe aquí tus notas sobre la sesión..."
-              className="min-h-[200px]"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-        </div>
-
+    <div className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-8">Nueva Sesión</h1>
+      
+      <div className="grid grid-cols-1 gap-8">
+        {/* Session Details */}
         <div className="space-y-6">
           <Card>
-            <CardContent className="p-6">
+            <CardContent className="pt-6">
               <div className="space-y-4">
-                <h2 className="text-lg font-medium">Grabación o archivo de la sesión</h2>
-                
-                <div className="space-y-6">
-                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                    <input
-                      type="file"
-                      id="file-upload"
-                      accept="audio/*,video/*"
-                      className="hidden"
-                      onChange={handleFileUpload}
-                    />
-                    {uploadedFile ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-center space-x-2 text-therapy-teal">
-                          <Check className="h-6 w-6" />
-                          <span className="font-medium">Archivo subido</span>
-                        </div>
-                        <p className="text-sm text-gray-500 truncate">{uploadedFile.name}</p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setUploadedFile(null)}
-                        >
-                          Cambiar archivo
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <Upload className="h-8 w-8 mx-auto text-gray-400" />
-                        <p className="text-sm text-gray-500">
-                          Arrastra un archivo de audio o video aquí, o
-                        </p>
-                        <Label htmlFor="file-upload" className="inline-block">
-                          <Button variant="outline" size="sm" className="cursor-pointer">
-                            Seleccionar archivo
-                          </Button>
-                        </Label>
-                      </div>
-                    )}
-                  </div>
+                <div>
+                  <Label htmlFor="patient">Paciente</Label>
+                  <Select
+                    value={selectedPatient}
+                    onValueChange={setSelectedPatient}
+                    disabled={loading}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecciona un paciente" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {patients.map((patient) => (
+                        <SelectItem key={patient.id} value={patient.id}>
+                          {patient.nombre} {patient.apellido}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                  <div className="text-center">
-                    <p className="text-sm text-gray-500 mb-4">O graba directamente una nueva sesión</p>
-                    <div className="space-y-2">
-                      <Button
-                        onClick={toggleRecording}
-                        variant={isRecording ? "destructive" : "default"}
-                        className={`w-full ${isRecording ? "animate-pulse" : ""}`}
-                      >
-                        <Mic className="mr-2 h-4 w-4" />
-                        {isRecording ? "Detener grabación" : "Iniciar grabación"}
-                      </Button>
-                      {isRecording && (
-                        <div className="text-sm font-medium">
-                          Grabando: {formatTime(recordingTime)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                <div>
+                  <Label htmlFor="date">Fecha</Label>
+                  <Input
+                    type="date"
+                    id="date"
+                    value={fecha}
+                    onChange={(e) => setFecha(e.target.value)}
+                    disabled={loading}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="sessionNumber">Número de Sesión</Label>
+                  <Input
+                    type="number"
+                    id="sessionNumber"
+                    value={numeroSesion}
+                    readOnly
+                    disabled={loading}
+                    className="bg-gray-50 cursor-not-allowed"
+                  />
+                  <p className="text-sm text-gray-600 mt-1">
+                    El número de sesión se asigna automáticamente
+                  </p>
+                </div>
+
+                <div>
+                  <Label htmlFor="sessionType">Tipo de Sesión</Label>
+                  <Select
+                    value={sessionType}
+                    onValueChange={(value: SessionType) => setSessionType(value)}
+                    disabled={loading}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecciona el tipo de sesión" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="psicoterapia">Psicoterapia</SelectItem>
+                      <SelectItem value="psicodelica">Psicodélica</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Button 
-            className="w-full" 
-            onClick={handleSaveSession}
-            disabled={!selectedPatient}
+          {/* Session Type Specific Fields */}
+          <Card>
+            <CardContent className="pt-6">
+              <Tabs defaultValue="psicoterapia" value={sessionType}>
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="psicoterapia">Psicoterapia</TabsTrigger>
+                  <TabsTrigger value="psicodelica">Psicodélica</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="psicoterapia" className="space-y-4">
+                  <div>
+                    <Label htmlFor="notas">Notas de la Sesión</Label>
+                    <Textarea
+                      id="notas"
+                      value={notasPsicoterapia}
+                      onChange={(e) => setNotasPsicoterapia(e.target.value)}
+                      placeholder="Escribe las notas de la sesión..."
+                      disabled={loading}
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="temas">Temas Importantes</Label>
+                    <Textarea
+                      id="temas"
+                      value={temasImportantes}
+                      onChange={(e) => setTemasImportantes(e.target.value)}
+                      placeholder="Escribe los temas importantes tratados..."
+                      disabled={loading}
+                    />
+                  </div>
+                </TabsContent>
+                
+                <TabsContent value="psicodelica" className="space-y-4">
+                  <div>
+                    <Label htmlFor="intencion">Intención</Label>
+                    <Textarea
+                      id="intencion"
+                      value={intencion}
+                      onChange={(e) => setIntencion(e.target.value)}
+                      placeholder="Escribe la intención de la sesión..."
+                      disabled={loading}
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="tipoMedicina">Tipo de Medicina</Label>
+                    <Input
+                      id="tipoMedicina"
+                      value={tipoMedicina}
+                      onChange={(e) => setTipoMedicina(e.target.value)}
+                      placeholder="Escribe el tipo de medicina..."
+                      disabled={loading}
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="cantidad">Cantidad</Label>
+                    <Input
+                      type="number"
+                      id="cantidad"
+                      value={cantidad || ''}
+                      onChange={(e) => setCantidad(parseFloat(e.target.value))}
+                      placeholder="Escribe la cantidad..."
+                      disabled={loading}
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="observaciones">Observaciones</Label>
+                    <Textarea
+                      id="observaciones"
+                      value={observaciones}
+                      onChange={(e) => setObservaciones(e.target.value)}
+                      placeholder="Escribe las observaciones..."
+                      disabled={loading}
+                    />
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+
+          {/* Video Upload Section */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="space-y-4">
+                <Label>Video de la Sesión (Opcional)</Label>
+                {selectedPatient ? (
+                  <VideoUpload
+                    ref={videoUploadRef}
+                    patientName={patients.find(p => p.id === selectedPatient)?.nombre || ""}
+                    sessionDate={fecha}
+                    onUploadStart={handleVideoUploadStart}
+                    onUploadComplete={handleVideoUploadComplete}
+                    onUploadError={handleVideoUploadError}
+                    disabled={loading}
+                  />
+                ) : (
+                  <div className="text-sm text-muted-foreground p-4 border border-dashed rounded-lg text-center">
+                    Selecciona un paciente para poder subir un video
+                  </div>
+                )}
+                {videoUrl && (
+                  <div className="text-sm text-green-600">
+                    ✓ Video subido correctamente
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button
+            className="w-full"
+            onClick={() => {
+              console.log("Button clicked!");
+              console.log("Button disabled state:", loading || !selectedPatient || isVideoUploading);
+              console.log("Loading:", loading);
+              console.log("Selected patient:", selectedPatient);
+              console.log("Video uploading:", isVideoUploading);
+              handleSaveSession();
+            }}
+            disabled={loading || !selectedPatient || isVideoUploading}
           >
-            <Save className="mr-2 h-4 w-4" />
-            Guardar sesión
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Guardando...
+              </>
+            ) : isVideoUploading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Subiendo video...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Guardar Sesión
+              </>
+            )}
           </Button>
         </div>
       </div>
