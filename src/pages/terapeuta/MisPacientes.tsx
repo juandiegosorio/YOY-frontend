@@ -7,7 +7,8 @@ import {
   FileText, 
   Trash2,
   Brain,
-  Leaf
+  Leaf,
+  Eye
 } from "lucide-react";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -29,15 +30,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from '@/hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 import { Patient, PatientFrontend } from '@/types/patient';
 
 const MisPacientes = () => {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const navigate = useNavigate();
+  
   console.log('[MisPacientes] Component Render/Re-render. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading);
 
   const [patients, setPatients] = useState<PatientFrontend[]>([]);
@@ -137,17 +141,11 @@ const MisPacientes = () => {
     console.log('Current patients state:', patients);
   }, [patients]);
 
-  const filteredPatients = (tipo_servicio: "psicoterapia" | "psicodelicos" | "ambos") => {
-    return patients
-      .filter(patient => 
-        patient.tipo_servicio === tipo_servicio || 
-        patient.tipo_servicio === "ambos"
-      )
-      .filter(patient =>
-        patient.nombre.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        patient.apellido.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-  };
+  const filteredPatients = patients.filter(patient =>
+    patient.nombre.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    patient.apellido.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const handleAddPatient = async () => {
     console.log('[MisPacientes] handleAddPatient called. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading, 'newPatient:', newPatient);
 
@@ -198,9 +196,9 @@ const MisPacientes = () => {
         });
         return;
       }
-      
-      const patientName = newPatient.nombre;      // Map the created patient to the frontend Patient interface
-      const newPatientEntry: PatientFrontend = {
+
+      // Add the newly created patient to the state
+      const newPatientFrontend: PatientFrontend = {
         id: createdPatientResponse.id.toString(),
         nombre: createdPatientResponse.nombre?.trim() || '',
         apellido: createdPatientResponse.apellido?.trim() || '',
@@ -214,13 +212,15 @@ const MisPacientes = () => {
         propuesta_terapia: createdPatientResponse.propuesta_terapia,
         tipo_servicio: createdPatientResponse.tipo_servicio,
         fecha_creacion: createdPatientResponse.fecha_creacion,
-        terapeuta_id: user.id // Use the current user's ID since backend creates the relationship
+        terapeuta_id: createdPatientResponse.terapeuta_id
       };
 
-      // Add the new patient to the existing list in the state
-      setPatients(prevPatients => [newPatientEntry, ...prevPatients]);
+      console.log('[MisPacientes] New patient frontend object:', newPatientFrontend);
+
+      setPatients(prevPatients => [...prevPatients, newPatientFrontend]);
+      setIsAddPatientOpen(false);
       
-      // Reset form
+      // Reset the form
       setNewPatient({
         nombre: "",
         apellido: "",
@@ -234,54 +234,37 @@ const MisPacientes = () => {
         propuesta_terapia: null,
         tipo_servicio: "psicoterapia",
       });
-      setIsAddPatientOpen(false);
       
-      console.log('[MisPacientes] Patient created successfully:', createdPatientResponse);
-      toast.success("Paciente añadido", {
-        description: `${patientName} ha sido añadido a tu lista de pacientes.`,
+      toast.success("Paciente creado con éxito", {
+        description: `${newPatientFrontend.nombre} ${newPatientFrontend.apellido} ha sido añadido a tu lista de pacientes.`,
       });
-
+      
     } catch (error) {
-      console.error('Error in handleAddPatient:', error);
-      
-      // More detailed error handling
-      let errorMessage = "No se pudo añadir el paciente. Por favor, intenta de nuevo.";
-      
-      if (error instanceof Error) {
-        if (error.message.includes('422')) {
-          errorMessage = "Error de validación: Verifica que todos los datos sean correctos.";
-        } else if (error.message.includes('Token expired')) {
-          // Token expiration is handled by apiPost, so this shouldn't happen
-          return;
-        } else {
-          errorMessage = error.message;
-        }
-      }
-      
-      toast.error("Error al añadir paciente", {
-        description: errorMessage,
+      console.error('[MisPacientes] Error creating patient:', error);
+      toast.error("Error al crear paciente", {
+        description: error instanceof Error ? error.message : "No se pudo crear el paciente. Por favor, intenta de nuevo.",
       });
     }
   };
-  const handleDeletePatient = async () => {
-    if (patientToDelete !== null) {
-      try {
-        await apiDelete(`/pacientes/${patientToDelete}`);
 
-        // Remove the patient from the local state
-        setPatients(patients.filter(p => p.id !== patientToDelete));
-        setPatientToDelete(null);
-        setIsDeleteDialogOpen(false);
-        
-        toast.success("Paciente eliminado", {
-          description: "El paciente ha sido eliminado correctamente.",
-        });
-      } catch (error) {
-        console.error('Error deleting patient:', error);
-        toast.error("Error al eliminar paciente", {
-          description: error instanceof Error ? error.message : "No se pudo eliminar el paciente. Por favor, intenta de nuevo.",
-        });
-      }
+  const handleDeletePatient = async () => {
+    if (!patientToDelete) return;
+
+    try {
+      await apiDelete(`/pacientes/${patientToDelete}`);
+      
+      setPatients(prevPatients => prevPatients.filter(p => p.id !== patientToDelete));
+      setIsDeleteDialogOpen(false);
+      setPatientToDelete(null);
+      
+      toast.success("Paciente eliminado", {
+        description: "El paciente ha sido eliminado de tu lista correctamente.",
+      });
+    } catch (error) {
+      console.error('[MisPacientes] Error deleting patient:', error);
+      toast.error("Error al eliminar paciente", {
+        description: error instanceof Error ? error.message : "No se pudo eliminar el paciente. Por favor, intenta de nuevo.",
+      });
     }
   };
 
@@ -290,67 +273,105 @@ const MisPacientes = () => {
     setIsDeleteDialogOpen(true);
   };
 
+  const getServiceBadges = (tipo_servicio: string) => {
+    const badges = [];
+    if (tipo_servicio === "psicoterapia" || tipo_servicio === "ambos") {
+      badges.push(
+        <Badge key="psicoterapia" variant="secondary" className="bg-blue-100 text-blue-800">
+          <Brain className="w-3 h-3 mr-1" />
+          Psicoterapia
+        </Badge>
+      );
+    }
+    if (tipo_servicio === "psicodelicos" || tipo_servicio === "ambos") {
+      badges.push(
+        <Badge key="psicodelicos" variant="secondary" className="bg-green-100 text-green-800">
+          <Leaf className="w-3 h-3 mr-1" />
+          Psicodélicos
+        </Badge>
+      );
+    }
+    return badges;
+  };
+
+  const handlePatientClick = (patientId: string) => {
+    navigate(`/dashboard/terapeuta/pacientes/${patientId}`);
+  };
+
   const renderPatientCard = (patient: PatientFrontend) => (
-    <Card key={patient.id} className="overflow-hidden">
-      <CardHeader className="p-4 bg-therapy-light-cream/30">
-        <div className="flex justify-between items-start">
-          <div className="flex items-center space-x-4">
-            <Avatar>
-              <AvatarFallback>{patient.nombre?.[0]?.toUpperCase()}{patient.apellido?.[0]?.toUpperCase()}</AvatarFallback>
-            </Avatar>
+    <Card key={patient.id} className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
+      <div onClick={() => handlePatientClick(patient.id)}>
+        <CardHeader className="p-4 bg-therapy-light-cream/30">
+          <div className="flex justify-between items-start">
+            <div className="flex items-center space-x-4">
+              <Avatar>
+                <AvatarFallback>{patient.nombre?.[0]?.toUpperCase()}{patient.apellido?.[0]?.toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <div>
+                <CardTitle className="text-md">{patient.nombre} {patient.apellido}</CardTitle>
+                <p className="text-sm text-gray-500">
+                  {patient.edad ? `${patient.edad} años` : 'Edad no especificada'}
+                </p>
+                {patient.profesion_ocupacion && <p className="text-xs text-gray-500 mt-1">{patient.profesion_ocupacion}</p>}
+                <div className="flex space-x-1 mt-2">
+                  {getServiceBadges(patient.tipo_servicio)}
+                </div>
+              </div>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                <Button variant="ghost" size="icon">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-white">
+                <DropdownMenuItem 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePatientClick(patient.id);
+                  }}
+                  className="flex items-center cursor-pointer"
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  <span>Ver detalle</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDeleteDialog(patient.id);
+                  }} 
+                  className="flex items-center cursor-pointer text-red-600"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  <span>Eliminar</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4">
+          <div className="space-y-2">
             <div>
-              <CardTitle className="text-md">{patient.nombre} {patient.apellido}</CardTitle>
-              <p className="text-sm text-gray-500">
-                {patient.edad ? `${patient.edad} años` : 'Edad no especificada'} • {patient.tipo_servicio}
-              </p>
-              {patient.profesion_ocupacion && <p className="text-xs text-gray-500 mt-1">{patient.profesion_ocupacion}</p>}
+              <h3 className="text-sm font-semibold">Fecha de registro</h3>
+              <p className="text-sm">{patient.fecha_creacion ? new Date(patient.fecha_creacion).toLocaleDateString() : 'N/A'}</p>
             </div>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-white">
-              <DropdownMenuItem className="flex items-center cursor-pointer">
-                <Calendar className="mr-2 h-4 w-4" />
-                <span>Programar sesión</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center cursor-pointer">
-                <FileText className="mr-2 h-4 w-4" />
-                <span>Ver historial</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openDeleteDialog(patient.id)} className="flex items-center cursor-pointer text-red-600">
-                <Trash2 className="mr-2 h-4 w-4" />
-                <span>Eliminar</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4">
-        <div className="space-y-2">
-          <div>
-            <h3 className="text-sm font-semibold">Fecha de registro</h3>
-            <p className="text-sm">{patient.fecha_creacion ? new Date(patient.fecha_creacion).toLocaleDateString() : 'N/A'}</p>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold">Historial Terapéutico</h3>
-            <ul className="text-sm list-disc list-inside">
-                <li>Terapia previa: {patient.ha_hecho_terapia === null ? 'N/A' : patient.ha_hecho_terapia ? 'Sí' : 'No'}</li>
-                <li>Psicodélicos previos: {patient.ha_hecho_psicodelicos === null ? 'N/A' : patient.ha_hecho_psicodelicos ? 'Sí' : 'No'}</li>
-                <li>Constelaciones previas: {patient.ha_hecho_constelaciones === null ? 'N/A' : patient.ha_hecho_constelaciones ? 'Sí' : 'No'}</li>
-            </ul>
-          </div>
-          {patient.propuesta_terapia && (
-            <div className="mt-2">
-                <h3 className="text-sm font-semibold">Propuesta Terapia</h3>
-                <p className="text-sm text-gray-600">{patient.propuesta_terapia}</p>
+            <div>
+              <h3 className="text-sm font-semibold">Historial Terapéutico</h3>
+              <ul className="text-sm list-disc list-inside">
+                  <li>Terapia previa: {patient.ha_hecho_terapia === null ? 'N/A' : patient.ha_hecho_terapia ? 'Sí' : 'No'}</li>
+                  <li>Psicodélicos previos: {patient.ha_hecho_psicodelicos === null ? 'N/A' : patient.ha_hecho_psicodelicos ? 'Sí' : 'No'}</li>
+                  <li>Constelaciones previas: {patient.ha_hecho_constelaciones === null ? 'N/A' : patient.ha_hecho_constelaciones ? 'Sí' : 'No'}</li>
+              </ul>
             </div>
-          )}
-        </div>
-      </CardContent>
+            {patient.propuesta_terapia && (
+              <div className="mt-2">
+                  <h3 className="text-sm font-semibold">Propuesta Terapia</h3>
+                  <p className="text-sm text-gray-600">{patient.propuesta_terapia}</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </div>
     </Card>
   );
 
@@ -363,9 +384,8 @@ const MisPacientes = () => {
   }
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-therapy-navy">Mis Pacientes</h1>
         <Button onClick={() => setIsAddPatientOpen(true)}>
           <UserPlus className="mr-2 h-4 w-4" />
           Nuevo Paciente
@@ -382,46 +402,19 @@ const MisPacientes = () => {
         />
       </div>
 
-      <Tabs defaultValue="psicoterapia" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="psicoterapia" className="flex items-center gap-2 data-[state=active]:bg-therapy-green data-[state=active]:text-white">
-            <Brain className="h-4 w-4" />
-            Psicoterapia
-          </TabsTrigger>
-          <TabsTrigger value="psicodelicos" className="flex items-center gap-2 data-[state=active]:bg-therapy-green data-[state=active]:text-white">
-            <Leaf className="h-4 w-4" />
-            Psicodélicos
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="psicoterapia" className="mt-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredPatients("psicoterapia").map(renderPatientCard)}
-          </div>
-          {!loading && filteredPatients("psicoterapia").length === 0 && (
-            <div className="text-center py-10 px-4">
-              <p className="text-gray-500">
-                {searchQuery ? 
-                  `No se encontraron pacientes de psicoterapia que coincidan con "${searchQuery}".` :
-                  "No tienes pacientes registrados en psicoterapia."}
-              </p>
-            </div>
-          )}
-        </TabsContent>
-        <TabsContent value="psicodelicos" className="mt-4">
-           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredPatients("psicodelicos").map(renderPatientCard)}
-          </div>
-           {!loading && filteredPatients("psicodelicos").length === 0 && (
-            <div className="text-center py-10 px-4">
-              <p className="text-gray-500">
-                {searchQuery ? 
-                  `No se encontraron pacientes de psicodélicos que coincidan con "${searchQuery}".` :
-                  "No tienes pacientes registrados en psicodélicos."}
-               </p>
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {filteredPatients.map(renderPatientCard)}
+      </div>
+      
+      {!loading && filteredPatients.length === 0 && (
+        <div className="text-center py-10 px-4">
+          <p className="text-gray-500">
+            {searchQuery ? 
+              `No se encontraron pacientes que coincidan con "${searchQuery}".` :
+              "No tienes pacientes registrados."}
+          </p>
+        </div>
+      )}
 
       <Dialog open={isAddPatientOpen} onOpenChange={setIsAddPatientOpen}>
          <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">

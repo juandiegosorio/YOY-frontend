@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { 
   Users, 
-  FileText, 
   MessageSquare, 
   Search, 
   LogOut, 
@@ -54,11 +53,6 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
       title: "Mis pacientes", 
       path: "/dashboard/terapeuta/pacientes", 
       icon: <Users className="h-5 w-5 mr-2" /> 
-    },
-    { 
-      title: "Nueva Sesión", 
-      path: "/dashboard/terapeuta/nueva-sesion", 
-      icon: <FileText className="h-5 w-5 mr-2" /> 
     },
     { 
       title: "Consultar IA", 

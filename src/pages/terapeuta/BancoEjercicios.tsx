@@ -54,6 +54,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { PatientFrontend } from '@/types/patient';
 
 interface Exercise {
   id: number;
@@ -75,6 +76,18 @@ interface ModuleExercise {
   modulo_id: number;
   ejercicio_id: number;
   orden: number | null;
+}
+
+interface PacienteEjercicio {
+  paciente_id: number;
+  ejercicio_id: number;
+  asignado_en: string;
+}
+
+interface PacienteModulo {
+  paciente_id: number;
+  modulo_id: number;
+  asignado_en: string;
 }
 
 const categorias = [
@@ -120,15 +133,22 @@ const BancoEjercicios = () => {
   const [selectedExercises, setSelectedExercises] = useState<number[]>([]);
   const [moduleExercises, setModuleExercises] = useState<ModuleExercise[]>([]);
 
+  // State for patients and patient-exercise assignments
+  const [patients, setPatients] = useState<PatientFrontend[]>([]);
+  const [selectedPatients, setSelectedPatients] = useState<number[]>([]);
+  const [exercisePatientAssignments, setExercisePatientAssignments] = useState<PacienteEjercicio[]>([]);
+  const [modulePatientAssignments, setModulePatientAssignments] = useState<PacienteModulo[]>([]);
+
   // Loading states
   const [loadingExercises, setLoadingExercises] = useState(true);
   const [loadingModules, setLoadingModules] = useState(true);
+  const [loadingPatients, setLoadingPatients] = useState(true);
 
   // Fetch exercises
   useEffect(() => {
     const fetchExercises = async () => {
       try {
-        const data = (await apiGet("ejercicios/")) as unknown as Exercise[];
+        const data = (await apiGet("/ejercicios/")) as unknown as Exercise[];
         setExercises(data);
       } catch (error) {
         console.error("Error fetching exercises:", error);
@@ -149,7 +169,7 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchModules = async () => {
       try {
-        const data = (await apiGet("modulos/")) as unknown as Module[];
+        const data = (await apiGet("/modulos/")) as unknown as Module[];
         setModules(data);
       } catch (error) {
         console.error("Error fetching modules:", error);
@@ -166,6 +186,81 @@ const BancoEjercicios = () => {
     fetchModules();
   }, []);
 
+  // Fetch patients
+  useEffect(() => {
+    const fetchPatients = async () => {
+      try {
+        const data = (await apiGet("/pacientes/")) as unknown as PatientFrontend[];
+        setPatients(data);
+      } catch (error) {
+        console.error("Error fetching patients:", error);
+        toast({
+          title: "Error",
+          description: "No se pudieron cargar los pacientes. Por favor, intenta de nuevo.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoadingPatients(false);
+      }
+    };
+
+    fetchPatients();
+  }, []);
+
+  // Fetch exercise-patient assignments
+  useEffect(() => {
+    const fetchExercisePatientAssignments = async () => {
+      try {
+        const data = (await apiGet("/paciente-ejercicios/")) as unknown as PacienteEjercicio[];
+        setExercisePatientAssignments(data || []);
+      } catch (error) {
+        console.error("Error fetching exercise-patient assignments:", error);
+        // Silent fail for assignments as it's not critical for basic functionality
+      }
+    };
+
+    fetchExercisePatientAssignments();
+  }, []);
+
+  // Fetch module-patient assignments
+  useEffect(() => {
+    const fetchModulePatientAssignments = async () => {
+      try {
+        const data = (await apiGet("/paciente-modulos/")) as unknown as PacienteModulo[];
+        setModulePatientAssignments(data || []);
+      } catch (error) {
+        console.error("Error fetching module-patient assignments:", error);
+        // Silent fail for assignments as it's not critical for basic functionality
+      }
+    };
+
+    fetchModulePatientAssignments();
+  }, []);
+
+  // Fetch module exercises for editing
+  const fetchModuleExerciseRelationships = async (moduleId: number) => {
+    try {
+      const data = (await apiGet(`/modulo-ejercicios/modulo/${moduleId}`)) as unknown as ModuleExercise[];
+      const moduleExerciseRelations = Array.isArray(data) ? data : [];
+      
+      // Update selectedExercises for the form
+      const currentExerciseIds = moduleExerciseRelations.map(me => me.ejercicio_id);
+      setSelectedExercises(currentExerciseIds);
+      
+      // Update moduleExercises state to ensure edit logic works correctly
+      // Remove existing entries for this module and add the current ones
+      const otherModuleExercises = moduleExercises.filter(me => me.modulo_id !== moduleId);
+      setModuleExercises([...otherModuleExercises, ...moduleExerciseRelations]);
+      
+      console.log('Fetched module exercises for module', moduleId, ':', moduleExerciseRelations);
+      console.log('Set selected exercises to:', currentExerciseIds);
+      
+    } catch (error) {
+      console.error("Error fetching module exercises:", error);
+      setSelectedExercises([]);
+    }
+  };
+
   // Handle exercise operations
   const handleAddExercise = async () => {
     if (!newExercise.titulo) {
@@ -178,14 +273,36 @@ const BancoEjercicios = () => {
     }
 
     try {
-      const createdExercise = (await apiPost("ejercicios/", newExercise)) as unknown as Exercise;
+      const createdExercise = (await apiPost("/ejercicios/", newExercise)) as unknown as Exercise;
       setExercises([...exercises, createdExercise]);
+
+      // Assign exercise to selected patients
+      if (selectedPatients.length > 0) {
+        const patientAssignmentPromises = selectedPatients.map(patientId =>
+          apiPost("/paciente-ejercicios/", {
+            paciente_id: patientId,
+            ejercicio_id: createdExercise.id,
+          })
+        );
+
+        await Promise.all(patientAssignmentPromises);
+
+        // Update local state with new assignments
+        const newAssignments = selectedPatients.map(patientId => ({
+          paciente_id: patientId,
+          ejercicio_id: createdExercise.id,
+          asignado_en: new Date().toISOString(),
+        }));
+        setExercisePatientAssignments([...exercisePatientAssignments, ...newAssignments]);
+      }
+
       setIsAddExerciseOpen(false);
       setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "" });
+      setSelectedPatients([]);
 
       toast({
         title: "Éxito",
-        description: "Ejercicio creado correctamente.",
+        description: `Ejercicio creado correctamente${selectedPatients.length > 0 ? ` y asignado a ${selectedPatients.length} paciente(s)` : ''}.`,
       });
     } catch (error) {
       console.error("Error creating exercise:", error);
@@ -201,16 +318,60 @@ const BancoEjercicios = () => {
     if (!selectedExercise || !selectedExercise.id) return;
 
     try {
-      const updatedExercise = (await apiPut(`ejercicios/${selectedExercise.id}`, newExercise)) as unknown as Exercise;
+      const updatedExercise = (await apiPut(`/ejercicios/${selectedExercise.id}`, newExercise)) as unknown as Exercise;
       setExercises(exercises.map(ex => ex.id === selectedExercise.id ? updatedExercise : ex));
+
+      // Update patient assignments
+      const currentAssignments = exercisePatientAssignments.filter(assignment => assignment.ejercicio_id === selectedExercise.id);
+      const currentPatientIds = currentAssignments.map(assignment => assignment.paciente_id);
+
+      // Patients to add (in selectedPatients but not in currentPatientIds)
+      const patientsToAdd = selectedPatients.filter(patientId => !currentPatientIds.includes(patientId));
+      
+      // Patients to remove (in currentPatientIds but not in selectedPatients)
+      const patientsToRemove = currentPatientIds.filter(patientId => !selectedPatients.includes(patientId));
+
+      // Add new patient assignments
+      if (patientsToAdd.length > 0) {
+        const addAssignmentPromises = patientsToAdd.map(patientId =>
+          apiPost("/paciente-ejercicios/", {
+            paciente_id: patientId,
+            ejercicio_id: selectedExercise.id,
+          })
+        );
+        await Promise.all(addAssignmentPromises);
+
+        const newAssignments = patientsToAdd.map(patientId => ({
+          paciente_id: patientId,
+          ejercicio_id: selectedExercise.id,
+          asignado_en: new Date().toISOString(),
+        }));
+        setExercisePatientAssignments([...exercisePatientAssignments, ...newAssignments]);
+      }
+
+      // Remove patient assignments
+      if (patientsToRemove.length > 0) {
+        const removeAssignmentPromises = patientsToRemove.map(patientId =>
+          apiDelete(`/paciente-ejercicios/${patientId}/${selectedExercise.id}`)
+        );
+        await Promise.all(removeAssignmentPromises);
+
+        setExercisePatientAssignments(
+          exercisePatientAssignments.filter(
+            assignment => !(assignment.ejercicio_id === selectedExercise.id && patientsToRemove.includes(assignment.paciente_id))
+          )
+        );
+      }
+
       setIsEditExerciseOpen(false);
       setSelectedExercise(null);
+      setSelectedPatients([]);
 
       toast({
         title: "Éxito",
         description: "Ejercicio actualizado correctamente.",
       });
-      } catch (error) {
+    } catch (error) {
       console.error("Error updating exercise:", error);
       toast({
         title: "Error",
@@ -256,12 +417,12 @@ const BancoEjercicios = () => {
 
     try {
       // First create the module
-      const createdModule = (await apiPost("modulos/", newModule)) as unknown as Module;
+      const createdModule = (await apiPost("/modulos/", newModule)) as unknown as Module;
       setModules([...modules, createdModule]);
 
       // Then create module-exercise relationships
       const moduleExercisePromises = selectedExercises.map(exerciseId =>
-        apiPost("modulo-ejercicio/", {
+        apiPost("/modulo-ejercicios/", {
           modulo_id: createdModule.id,
           ejercicio_id: exerciseId,
         })
@@ -277,17 +438,38 @@ const BancoEjercicios = () => {
       }));
       setModuleExercises([...moduleExercises, ...newModuleExercises]);
 
+      // Assign module to selected patients
+      if (selectedPatients.length > 0) {
+        const patientAssignmentPromises = selectedPatients.map(patientId =>
+          apiPost("/paciente-modulos/", {
+            paciente_id: patientId,
+            modulo_id: createdModule.id,
+          })
+        );
+
+        await Promise.all(patientAssignmentPromises);
+
+        // Update local state with new assignments
+        const newAssignments = selectedPatients.map(patientId => ({
+          paciente_id: patientId,
+          modulo_id: createdModule.id,
+          asignado_en: new Date().toISOString(),
+        }));
+        setModulePatientAssignments([...modulePatientAssignments, ...newAssignments]);
+      }
+
       setIsAddModuleOpen(false);
       setNewModule({ titulo: "", descripcion: "" });
       setSelectedExercises([]);
+      setSelectedPatients([]);
           
-          toast({
+      toast({
         title: "Éxito",
-        description: "Módulo creado correctamente con sus ejercicios asignados.",
-          });
+        description: `Módulo creado correctamente${selectedPatients.length > 0 ? ` y asignado a ${selectedPatients.length} paciente(s)` : ''}.`,
+      });
     } catch (error) {
       console.error("Error creating module:", error);
-          toast({
+      toast({
         title: "Error",
         description: "No se pudo crear el módulo. Por favor, intenta de nuevo.",
         variant: "destructive",
@@ -299,15 +481,164 @@ const BancoEjercicios = () => {
     if (!selectedModule || !selectedModule.id) return;
 
     try {
-      const updatedModule = (await apiPut(`modulos/${selectedModule.id}`, newModule)) as unknown as Module;
+      console.log('Starting module edit for module:', selectedModule.id);
+      console.log('Selected exercises for module:', selectedExercises);
+
+      const updatedModule = (await apiPut(`/modulos/${selectedModule.id}`, newModule)) as unknown as Module;
       setModules(modules.map(mod => mod.id === selectedModule.id ? updatedModule : mod));
+
+      // Fetch current exercise assignments directly from the backend
+      console.log('Fetching current module exercises from backend...');
+      const currentModuleExercisesData = await apiGet(`/modulo-ejercicios/modulo/${selectedModule.id}`) as unknown as ModuleExercise[];
+      const currentModuleExercises = Array.isArray(currentModuleExercisesData) ? currentModuleExercisesData : [];
+      const currentExerciseIds = currentModuleExercises.map(me => me.ejercicio_id);
+
+      console.log('Current exercise assignments for module (from backend):', currentExerciseIds);
+
+      // Exercises to add (in selectedExercises but not in currentExerciseIds)
+      const exercisesToAdd = selectedExercises.filter(exerciseId => !currentExerciseIds.includes(exerciseId));
+      
+      // Exercises to remove (in currentExerciseIds but not in selectedExercises)
+      const exercisesToRemove = currentExerciseIds.filter(exerciseId => !selectedExercises.includes(exerciseId));
+
+      console.log('Exercises to add:', exercisesToAdd);
+      console.log('Exercises to remove:', exercisesToRemove);
+
+      // Add new exercise assignments
+      if (exercisesToAdd.length > 0) {
+        console.log('Adding exercises to module:', exercisesToAdd, 'Module ID:', selectedModule.id);
+        
+        const addExercisePromises = exercisesToAdd.map(async (exerciseId) => {
+          try {
+            const result = await apiPost("/modulo-ejercicios/", {
+              modulo_id: selectedModule.id,
+              ejercicio_id: exerciseId,
+            });
+            console.log('Successfully added exercise', exerciseId, 'to module', selectedModule.id);
+            return result;
+          } catch (error: any) {
+            console.error('Error adding exercise', exerciseId, 'to module', selectedModule.id, ':', error);
+            
+            // Check if it's a duplicate assignment error
+            if (error?.response?.status === 400 && error?.response?.data?.detail?.includes('already assigned')) {
+              console.log('Exercise', exerciseId, 'is already assigned to module', selectedModule.id, '- skipping');
+              return null; // Skip this assignment as it already exists
+            }
+            
+            throw error; // Re-throw other errors
+          }
+        });
+        
+        try {
+          const results = await Promise.all(addExercisePromises);
+          const successfulAssignments = results.filter((result): result is ModuleExercise => result !== null);
+          
+          const newModuleExercises = successfulAssignments.map(result => ({
+            modulo_id: selectedModule.id,
+            ejercicio_id: result.ejercicio_id,
+            orden: result.orden || null,
+          }));
+          
+          // Update moduleExercises state: remove old entries for this module and add new ones
+          const otherModuleExercises = moduleExercises.filter(me => me.modulo_id !== selectedModule.id);
+          const remainingCurrentExercises = currentModuleExercises.filter(me => !exercisesToRemove.includes(me.ejercicio_id));
+          setModuleExercises([...otherModuleExercises, ...remainingCurrentExercises, ...newModuleExercises]);
+        } catch (error: any) {
+          console.error('Error in exercise assignment batch:', error);
+          throw error;
+        }
+      }
+
+      // Remove exercise assignments
+      if (exercisesToRemove.length > 0) {
+        console.log('Removing exercises from module:', exercisesToRemove, 'Module ID:', selectedModule.id);
+        
+        const removeExercisePromises = exercisesToRemove.map(async (exerciseId) => {
+          try {
+            await apiDelete(`/modulo-ejercicios/modulo/${selectedModule.id}/ejercicio/${exerciseId}`);
+            console.log('Successfully removed exercise', exerciseId, 'from module', selectedModule.id);
+          } catch (error: any) {
+            console.error('Error removing exercise', exerciseId, 'from module', selectedModule.id, ':', error);
+            
+            // If the relationship doesn't exist (404), just continue
+            if (error?.response?.status === 404) {
+              console.log('Exercise', exerciseId, 'was not assigned to module', selectedModule.id, '- skipping');
+              return;
+            }
+            
+            throw error;
+          }
+        });
+        
+        await Promise.all(removeExercisePromises);
+
+        // If we didn't handle additions above, update state now
+        if (exercisesToAdd.length === 0) {
+          const otherModuleExercises = moduleExercises.filter(me => me.modulo_id !== selectedModule.id);
+          const remainingCurrentExercises = currentModuleExercises.filter(me => !exercisesToRemove.includes(me.ejercicio_id));
+          setModuleExercises([...otherModuleExercises, ...remainingCurrentExercises]);
+        }
+      }
+
+      // Update patient assignments (moved outside the exercisesToRemove block)
+      const currentAssignments = modulePatientAssignments.filter(assignment => assignment.modulo_id === selectedModule.id);
+      const currentPatientIds = currentAssignments.map(assignment => assignment.paciente_id);
+
+      // Patients to add (in selectedPatients but not in currentPatientIds)
+      const patientsToAdd = selectedPatients.filter(patientId => !currentPatientIds.includes(patientId));
+      
+      // Patients to remove (in currentPatientIds but not in selectedPatients)
+      const patientsToRemove = currentPatientIds.filter(patientId => !selectedPatients.includes(patientId));
+
+      console.log('Patient assignments - Current:', currentPatientIds, 'Selected:', selectedPatients);
+      console.log('Patients to add:', patientsToAdd, 'Patients to remove:', patientsToRemove);
+
+      // Add new patient assignments
+      if (patientsToAdd.length > 0) {
+        console.log('Adding patient assignments...');
+        const addAssignmentPromises = patientsToAdd.map(patientId =>
+          apiPost("/paciente-modulos/", {
+            paciente_id: patientId,
+            modulo_id: selectedModule.id,
+          })
+        );
+        await Promise.all(addAssignmentPromises);
+
+        const newAssignments = patientsToAdd.map(patientId => ({
+          paciente_id: patientId,
+          modulo_id: selectedModule.id,
+          asignado_en: new Date().toISOString(),
+        }));
+        setModulePatientAssignments([...modulePatientAssignments, ...newAssignments]);
+        console.log('Successfully added', patientsToAdd.length, 'patient assignments');
+      }
+
+      // Remove patient assignments
+      if (patientsToRemove.length > 0) {
+        console.log('Removing patient assignments...');
+        const removeAssignmentPromises = patientsToRemove.map(patientId =>
+          apiDelete(`/paciente-modulos/${patientId}/${selectedModule.id}`)
+        );
+        await Promise.all(removeAssignmentPromises);
+
+        setModulePatientAssignments(
+          modulePatientAssignments.filter(
+            assignment => !(assignment.modulo_id === selectedModule.id && patientsToRemove.includes(assignment.paciente_id))
+          )
+        );
+        console.log('Successfully removed', patientsToRemove.length, 'patient assignments');
+      }
+
+      // Success cleanup (moved outside and always executes)
       setIsEditModuleOpen(false);
+      setSelectedPatients([]);
+      setSelectedExercises([]);
       setSelectedModule(null);
 
-        toast({
+      toast({
         title: "Éxito",
         description: "Módulo actualizado correctamente.",
-        });
+      });
     } catch (error) {
       console.error("Error updating module:", error);
       toast({
@@ -322,29 +653,29 @@ const BancoEjercicios = () => {
     if (!moduleToDelete) return;
 
     try {
-      await apiDelete(`modulos/${moduleToDelete}`);
+      await apiDelete(`/modulos/${moduleToDelete}`);
       setModules(modules.filter(mod => mod.id !== moduleToDelete));
       setIsDeleteModuleDialogOpen(false);
       setModuleToDelete(null);
             
-            toast({
+      toast({
         title: "Éxito",
         description: "Módulo eliminado correctamente.",
       });
-      } catch (error) {
+    } catch (error) {
       console.error("Error deleting module:", error);
-        toast({
-          title: "Error",
+      toast({
+        title: "Error",
         description: "No se pudo eliminar el módulo. Por favor, intenta de nuevo.",
-          variant: "destructive",
-        });
+        variant: "destructive",
+      });
     }
   };
 
   // Handle module-exercise relationships
   const handleAddExerciseToModule = async (moduleId: number, exerciseId: number) => {
     try {
-      const newModuleExercise = (await apiPost("modulo-ejercicio/", {
+      const newModuleExercise = (await apiPost("/modulo-ejercicios/", {
         modulo_id: moduleId,
         ejercicio_id: exerciseId,
       })) as unknown as ModuleExercise;
@@ -367,11 +698,7 @@ const BancoEjercicios = () => {
 
   const handleRemoveExerciseFromModule = async (moduleId: number, exerciseId: number) => {
     try {
-      const response = await fetch(`http://localhost:8000/modulo-ejercicio/${moduleId}/${exerciseId}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) throw new Error("Failed to remove exercise from module");
+      await apiDelete(`/modulo-ejercicios/modulo/${moduleId}/ejercicio/${exerciseId}`);
 
       setModuleExercises(moduleExercises.filter(
         me => !(me.modulo_id === moduleId && me.ejercicio_id === exerciseId)
@@ -432,6 +759,11 @@ const BancoEjercicios = () => {
                     categoria: exercise.categoria || "",
                     archivo_url: exercise.archivo_url || "",
                   });
+                  // Pre-populate selected patients for this exercise
+                  const assignedPatients = exercisePatientAssignments
+                    .filter(assignment => assignment.ejercicio_id === exercise.id)
+                    .map(assignment => assignment.paciente_id);
+                  setSelectedPatients(assignedPatients);
                   setIsExerciseDetailOpen(true);
                 }}
               >
@@ -447,6 +779,11 @@ const BancoEjercicios = () => {
                     categoria: exercise.categoria || "",
                     archivo_url: exercise.archivo_url || "",
                   });
+                  // Pre-populate selected patients for this exercise
+                  const assignedPatients = exercisePatientAssignments
+                    .filter(assignment => assignment.ejercicio_id === exercise.id)
+                    .map(assignment => assignment.paciente_id);
+                  setSelectedPatients(assignedPatients);
                   setIsEditExerciseOpen(true);
                 }}
               >
@@ -518,6 +855,13 @@ const BancoEjercicios = () => {
                     titulo: module.titulo,
                     descripcion: module.descripcion || "",
                   });
+                  // Fetch current exercises for this module
+                  fetchModuleExerciseRelationships(module.id);
+                  // Pre-populate selected patients for this module
+                  const assignedPatients = modulePatientAssignments
+                    .filter(assignment => assignment.modulo_id === module.id)
+                    .map(assignment => assignment.paciente_id);
+                  setSelectedPatients(assignedPatients);
                   setIsEditModuleOpen(true);
                 }}
               >
@@ -612,7 +956,7 @@ const BancoEjercicios = () => {
                   ? "No se encontraron módulos que coincidan con la búsqueda."
                   : "No hay módulos registrados."}
               </p>
-                    </div>
+            </div>
           )}
         </TabsContent>
       </Tabs>
@@ -651,6 +995,56 @@ const BancoEjercicios = () => {
                     </div>
             )}
             <div>
+              <h3 className="text-sm font-semibold mb-2">Pacientes asignados</h3>
+              <div className="space-y-2">
+                {exercisePatientAssignments
+                  .filter(assignment => assignment.ejercicio_id === selectedExercise?.id)
+                  .map(assignment => {
+                    const patient = patients.find(p => parseInt(p.id) === assignment.paciente_id);
+                    return patient ? (
+                      <div key={assignment.paciente_id} className="flex items-center justify-between p-2 border rounded">
+                        <div>
+                          <span className="text-sm font-medium">{patient.nombre} {patient.apellido}</span>
+                          <p className="text-xs text-gray-500">
+                            Asignado: {new Date(assignment.asignado_en).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await apiDelete(`/paciente-ejercicios/${assignment.paciente_id}/${assignment.ejercicio_id}`);
+                              setExercisePatientAssignments(
+                                exercisePatientAssignments.filter(
+                                  a => !(a.paciente_id === assignment.paciente_id && a.ejercicio_id === assignment.ejercicio_id)
+                                )
+                              );
+                              toast({
+                                title: "Éxito",
+                                description: "Ejercicio desasignado del paciente correctamente.",
+                              });
+                            } catch (error) {
+                              console.error("Error removing exercise from patient:", error);
+                              toast({
+                                title: "Error",
+                                description: "No se pudo desasignar el ejercicio del paciente.",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : null;
+                  })}
+                {exercisePatientAssignments.filter(assignment => assignment.ejercicio_id === selectedExercise?.id).length === 0 && (
+                  <p className="text-sm text-gray-500">No hay pacientes asignados a este ejercicio.</p>
+                )}
+              </div>
+            </div>
+            <div>
               <h3 className="text-sm font-semibold mb-2">Módulos asignados</h3>
               <div className="space-y-2">
                 {moduleExercises
@@ -670,6 +1064,9 @@ const BancoEjercicios = () => {
                   </div>
                     ) : null;
                   })}
+                {moduleExercises.filter(me => me.ejercicio_id === selectedExercise?.id).length === 0 && (
+                  <p className="text-sm text-gray-500">No hay módulos asignados a este ejercicio.</p>
+                )}
               </div>
             </div>
           </div>
@@ -686,6 +1083,56 @@ const BancoEjercicios = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold mb-2">Pacientes asignados</h3>
+              <div className="space-y-2">
+                {modulePatientAssignments
+                  .filter(assignment => assignment.modulo_id === selectedModule?.id)
+                  .map(assignment => {
+                    const patient = patients.find(p => parseInt(p.id) === assignment.paciente_id);
+                    return patient ? (
+                      <div key={assignment.paciente_id} className="flex items-center justify-between p-2 border rounded">
+                        <div>
+                          <span className="text-sm font-medium">{patient.nombre} {patient.apellido}</span>
+                          <p className="text-xs text-gray-500">
+                            Asignado: {new Date(assignment.asignado_en).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await apiDelete(`/paciente-modulos/${assignment.paciente_id}/${assignment.modulo_id}`);
+                              setModulePatientAssignments(
+                                modulePatientAssignments.filter(
+                                  a => !(a.paciente_id === assignment.paciente_id && a.modulo_id === assignment.modulo_id)
+                                )
+                              );
+                              toast({
+                                title: "Éxito",
+                                description: "Módulo desasignado del paciente correctamente.",
+                              });
+                            } catch (error) {
+                              console.error("Error removing module from patient:", error);
+                              toast({
+                                title: "Error",
+                                description: "No se pudo desasignar el módulo del paciente.",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : null;
+                  })}
+                {modulePatientAssignments.filter(assignment => assignment.modulo_id === selectedModule?.id).length === 0 && (
+                  <p className="text-sm text-gray-500">No hay pacientes asignados a este módulo.</p>
+                )}
+              </div>
+            </div>
             <div>
               <div className="flex justify-between items-center mb-2">
                 <h3 className="text-sm font-semibold">Ejercicios asignados</h3>
@@ -707,22 +1154,25 @@ const BancoEjercicios = () => {
                     const exercise = exercises.find(e => e.id === me.ejercicio_id);
                     return exercise ? (
                       <div key={me.ejercicio_id} className="flex items-center justify-between p-2 border rounded">
-                    <div>
+                        <div>
                           <p className="text-sm font-medium">{exercise.titulo}</p>
                           {exercise.categoria && (
                             <p className="text-xs text-gray-500">{exercise.categoria}</p>
                           )}
-                    </div>
+                        </div>
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => handleRemoveExerciseFromModule(me.modulo_id, me.ejercicio_id)}
                         >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     ) : null;
                   })}
+                {moduleExercises.filter(me => me.modulo_id === selectedModule?.id).length === 0 && (
+                  <p className="text-sm text-gray-500">No hay ejercicios asignados a este módulo.</p>
+                )}
               </div>
             </div>
           </div>
@@ -731,7 +1181,7 @@ const BancoEjercicios = () => {
 
       {/* Add Exercise Dialog */}
       <Dialog open={isAddExerciseOpen} onOpenChange={setIsAddExerciseOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nuevo Ejercicio</DialogTitle>
             <DialogDescription>
@@ -759,11 +1209,21 @@ const BancoEjercicios = () => {
                 </div>
                 <div className="space-y-2">
                 <Label htmlFor="categoria">Categoría</Label>
-                <Input
-                  id="categoria"
+                <Select
                   value={newExercise.categoria}
-                  onChange={(e) => setNewExercise({ ...newExercise, categoria: e.target.value })}
-                />
+                  onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona una categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categorias.map((categoria) => (
+                      <SelectItem key={categoria} value={categoria}>
+                        {categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 </div>
                 <div className="space-y-2">
                 <Label htmlFor="archivo_url">URL del Archivo</Label>
@@ -772,10 +1232,52 @@ const BancoEjercicios = () => {
                   value={newExercise.archivo_url}
                   onChange={(e) => setNewExercise({ ...newExercise, archivo_url: e.target.value })}
                 />
+                </div>
+                <div className="space-y-2">
+                  <Label>Asignar a Pacientes</Label>
+                  <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
+                    {loadingPatients ? (
+                      <p className="text-sm text-gray-500">Cargando pacientes...</p>
+                    ) : patients.length === 0 ? (
+                      <p className="text-sm text-gray-500">No hay pacientes disponibles.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {patients.map((patient) => (
+                          <div key={patient.id} className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`patient-${patient.id}`}
+                              checked={selectedPatients.includes(parseInt(patient.id))}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                } else {
+                                  setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                }
+                              }}
+                            />
+                            <label
+                              htmlFor={`patient-${patient.id}`}
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            >
+                              {patient.nombre} {patient.apellido}
+                              {patient.edad && (
+                                <span className="ml-2 text-xs text-gray-500">
+                                  ({patient.edad} años)
+                                </span>
+                              )}
+                            </label>
                           </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
                       </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsAddExerciseOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsAddExerciseOpen(false);
+                setSelectedPatients([]);
+              }}>
                   Cancelar
                 </Button>
               <Button type="submit">Guardar</Button>
@@ -786,7 +1288,7 @@ const BancoEjercicios = () => {
 
       {/* Edit Exercise Dialog */}
       <Dialog open={isEditExerciseOpen} onOpenChange={setIsEditExerciseOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar Ejercicio</DialogTitle>
             <DialogDescription>
@@ -814,11 +1316,21 @@ const BancoEjercicios = () => {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-categoria">Categoría</Label>
-                <Input
-                  id="edit-categoria"
+                <Select
                   value={newExercise.categoria}
-                  onChange={(e) => setNewExercise({ ...newExercise, categoria: e.target.value })}
-                />
+                  onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona una categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categorias.map((categoria) => (
+                      <SelectItem key={categoria} value={categoria}>
+                        {categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-archivo_url">URL del Archivo</Label>
@@ -828,9 +1340,51 @@ const BancoEjercicios = () => {
                   onChange={(e) => setNewExercise({ ...newExercise, archivo_url: e.target.value })}
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Pacientes Asignados</Label>
+                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
+                  {loadingPatients ? (
+                    <p className="text-sm text-gray-500">Cargando pacientes...</p>
+                  ) : patients.length === 0 ? (
+                    <p className="text-sm text-gray-500">No hay pacientes disponibles.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {patients.map((patient) => (
+                        <div key={patient.id} className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`edit-patient-${patient.id}`}
+                            checked={selectedPatients.includes(parseInt(patient.id))}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                              } else {
+                                setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                              }
+                            }}
+                          />
+                          <label
+                            htmlFor={`edit-patient-${patient.id}`}
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                          >
+                            {patient.nombre} {patient.apellido}
+                            {patient.edad && (
+                              <span className="ml-2 text-xs text-gray-500">
+                                ({patient.edad} años)
+                              </span>
+                            )}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
           </div>
           <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditExerciseOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsEditExerciseOpen(false);
+                setSelectedPatients([]);
+              }}>
               Cancelar
             </Button>
               <Button type="submit">Guardar cambios</Button>
@@ -924,11 +1478,51 @@ const BancoEjercicios = () => {
                       )}
                     </div>
                   </div>
+                  <div className="space-y-2">
+                    <Label>Asignar a Pacientes</Label>
+                    <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
+                      {loadingPatients ? (
+                        <p className="text-sm text-gray-500">Cargando pacientes...</p>
+                      ) : patients.length === 0 ? (
+                        <p className="text-sm text-gray-500">No hay pacientes disponibles.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {patients.map((patient) => (
+                            <div key={patient.id} className="flex items-center space-x-2">
+                              <Checkbox 
+                                id={`module-patient-${patient.id}`}
+                                checked={selectedPatients.includes(parseInt(patient.id))}
+                                onCheckedChange={(checked) => {
+                                  if (checked) {
+                                    setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                  } else {
+                                    setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                  }
+                                }}
+                              />
+                              <label
+                                htmlFor={`module-patient-${patient.id}`}
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                              >
+                                {patient.nombre} {patient.apellido}
+                                {patient.edad && (
+                                  <span className="ml-2 text-xs text-gray-500">
+                                    ({patient.edad} años)
+                                  </span>
+                                )}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => {
                 setIsAddModuleOpen(false);
                 setSelectedExercises([]);
+                setSelectedPatients([]);
               }}>
                     Cancelar
                   </Button>
@@ -940,11 +1534,11 @@ const BancoEjercicios = () => {
 
       {/* Edit Module Dialog */}
       <Dialog open={isEditModuleOpen} onOpenChange={setIsEditModuleOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar Módulo</DialogTitle>
             <DialogDescription>
-              Modifica la información del módulo.
+              Modifica la información del módulo y gestiona sus ejercicios y pacientes asignados.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleEditModule(); }}>
@@ -957,7 +1551,7 @@ const BancoEjercicios = () => {
                   onChange={(e) => setNewModule({ ...newModule, titulo: e.target.value })}
                   required
                 />
-          </div>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-modulo-descripcion">Descripción</Label>
                 <Textarea
@@ -966,9 +1560,90 @@ const BancoEjercicios = () => {
                   onChange={(e) => setNewModule({ ...newModule, descripcion: e.target.value })}
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Ejercicios del módulo</Label>
+                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
+                  {exercises.length === 0 ? (
+                    <p className="text-sm text-gray-500">No hay ejercicios disponibles.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {exercises.map((exercise) => (
+                        <div key={exercise.id} className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`edit-exercise-${exercise.id}`}
+                            checked={selectedExercises.includes(exercise.id)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedExercises([...selectedExercises, exercise.id]);
+                              } else {
+                                setSelectedExercises(selectedExercises.filter(id => id !== exercise.id));
+                              }
+                            }}
+                          />
+                          <label
+                            htmlFor={`edit-exercise-${exercise.id}`}
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                          >
+                            {exercise.titulo}
+                            {exercise.categoria && (
+                              <span className="ml-2 text-xs text-gray-500">
+                                ({exercise.categoria})
+                              </span>
+                            )}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Pacientes Asignados</Label>
+                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
+                  {loadingPatients ? (
+                    <p className="text-sm text-gray-500">Cargando pacientes...</p>
+                  ) : patients.length === 0 ? (
+                    <p className="text-sm text-gray-500">No hay pacientes disponibles.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {patients.map((patient) => (
+                        <div key={patient.id} className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`edit-module-patient-${patient.id}`}
+                            checked={selectedPatients.includes(parseInt(patient.id))}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                              } else {
+                                setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                              }
+                            }}
+                          />
+                          <label
+                            htmlFor={`edit-module-patient-${patient.id}`}
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                          >
+                            {patient.nombre} {patient.apellido}
+                            {patient.edad && (
+                              <span className="ml-2 text-xs text-gray-500">
+                                ({patient.edad} años)
+                              </span>
+                            )}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditModuleOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsEditModuleOpen(false);
+                setSelectedPatients([]);
+                setSelectedExercises([]);
+                setSelectedModule(null);
+              }}>
                 Cancelar
               </Button>
               <Button type="submit">Guardar cambios</Button>
