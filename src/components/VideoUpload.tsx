@@ -2,16 +2,19 @@ import React, { useState, useCallback, useImperativeHandle, forwardRef } from 'r
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Video, X, CheckCircle, AlertCircle } from 'lucide-react';
+import { Upload, Video, X, CheckCircle, AlertCircle, Users, FileText } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
+import { apiUploadFile, EnhancedTranscriptionResponse, ScriptSegment } from '@/lib/api';
 import { GoogleDriveUploader, UploadProgress, UploadResult, getGoogleAccessToken } from '@/utils/googleDriveUpload';
 
 interface VideoUploadProps {
-  onUploadComplete: (videoUrl: string, fileId: string) => void;
+  onUploadComplete: (videoUrl: string, fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => void;
   onUploadStart?: () => void;
   onUploadError?: (error: string) => void;
   patientName?: string;
   sessionDate?: string;
+  sessionNumber?: number;
+  sessionType?: string;
   disabled?: boolean;
 }
 
@@ -21,12 +24,20 @@ export interface VideoUploadRef {
 
 interface UploadState {
   isUploading: boolean;
+  isDriveUploading: boolean;
+  isTranscribing: boolean;
   progress: number;
-  uploadedBytes: number;
-  totalBytes: number;
+  driveProgress: number;
+  transcriptionProgress: number;
   error: string | null;
   videoUrl: string | null;
   fileName: string | null;
+  transcript: string | null;
+  scriptSegments: ScriptSegment[] | null;
+  scriptText: string | null;
+  uploadedBytes: number;
+  totalBytes: number;
+  showScriptFormat: boolean;
 }
 
 const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
@@ -35,28 +46,47 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   onUploadError,
   patientName = '',
   sessionDate = '',
+  sessionNumber,
+  sessionType,
   disabled = false
 }, ref) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadState, setUploadState] = useState<UploadState>({
     isUploading: false,
+    isDriveUploading: false,
+    isTranscribing: false,
     progress: 0,
-    uploadedBytes: 0,
-    totalBytes: 0,
+    driveProgress: 0,
+    transcriptionProgress: 0,
     error: null,
     videoUrl: null,
-    fileName: null
+    fileName: null,
+    transcript: null,
+    scriptSegments: null,
+    scriptText: null,
+    uploadedBytes: 0,
+    totalBytes: 0,
+    showScriptFormat: false
   });
   const [dragActive, setDragActive] = useState(false);
+
   const resetUploadState = useCallback(() => {
     setUploadState({
       isUploading: false,
+      isDriveUploading: false,
+      isTranscribing: false,
       progress: 0,
-      uploadedBytes: 0,
-      totalBytes: 0,
+      driveProgress: 0,
+      transcriptionProgress: 0,
       error: null,
       videoUrl: null,
-      fileName: null
+      fileName: null,
+      transcript: null,
+      scriptSegments: null,
+      scriptText: null,
+      uploadedBytes: 0,
+      totalBytes: 0,
+      showScriptFormat: false
     });
   }, []);
 
@@ -135,6 +165,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
     e.stopPropagation();
     setDragActive(false);
   }, []);
+
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -144,25 +175,43 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
     if (files && files[0]) {
       handleFileSelect(files[0]);
     }
-  }, [handleFileSelect]);
+  }, []);
 
   const generateFileName = (originalName: string): string => {
     const extension = originalName.split('.').pop();
-    const baseName = originalName.replace(/\.[^/.]+$/, "");
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     
-    let fileName = `${timestamp}_${baseName}`;
+    // New naming format: {patientName}_{sessiondate}_sesion_{numberofsession}_{typeofsession}
+    let fileName = '';
+    
     if (patientName) {
-      fileName = `${patientName}_${fileName}`;
+      fileName += patientName.replace(/\s+/g, '_');
     }
+    
     if (sessionDate) {
-      fileName = `${sessionDate}_${fileName}`;
+      if (fileName) fileName += '_';
+      fileName += sessionDate;
+    }
+    
+    if (sessionNumber) {
+      if (fileName) fileName += '_';
+      fileName += `sesion_${sessionNumber}`;
+    }
+    
+    if (sessionType) {
+      if (fileName) fileName += '_';
+      fileName += sessionType;
+    }
+    
+    // If no parameters provided, fall back to timestamp
+    if (!fileName) {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      fileName = `video_${timestamp}`;
     }
     
     return `${fileName}.${extension}`;
   };
 
-  const uploadToGoogleDrive = async () => {
+  const uploadToGoogleDriveAndTranscribe = async () => {
     if (!selectedFile) {
       toast({
         title: "Error",
@@ -191,6 +240,9 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
     }
 
     try {
+      // Step 1: Upload to Google Drive
+      setUploadState(prev => ({ ...prev, isDriveUploading: true }));
+      
       const uploader = new GoogleDriveUploader(accessToken);
       
       // Create session folder structure if needed
@@ -209,47 +261,101 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
 
       const fileName = generateFileName(selectedFile.name);
       
-      const result: UploadResult = await uploader.uploadVideo({
+      const driveResult: UploadResult = await uploader.uploadVideo({
         file: selectedFile,
         fileName,
         folderId: sessionFolderId,
         onProgress: (progress: UploadProgress) => {
           setUploadState(prev => ({
             ...prev,
-            progress: progress.percentage,
+            driveProgress: progress.percentage,
             uploadedBytes: progress.uploadedBytes,
             totalBytes: progress.totalBytes
           }));
         }
       });
 
-      if (result.success && result.fileUrl && result.fileId) {
+      if (!driveResult.success || !driveResult.fileUrl || !driveResult.fileId) {
+        throw new Error(driveResult.error || 'Google Drive upload failed');
+      }
+
+      setUploadState(prev => ({ 
+        ...prev, 
+        isDriveUploading: false, 
+        driveProgress: 100,
+        videoUrl: driveResult.fileUrl!,
+        fileName
+      }));
+
+      toast({
+        title: "Video subido a Google Drive",
+        description: "Ahora generando transcripción...",
+      });
+
+      // Step 2: Send file + Google Drive URL to backend for transcription
+      setUploadState(prev => ({ ...prev, isTranscribing: true }));
+      
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('drive_url', driveResult.fileUrl!);
+      formData.append('drive_file_id', driveResult.fileId);
+      
+      if (patientName) {
+        formData.append('patient_name', patientName);
+      }
+      
+      if (sessionDate) {
+        formData.append('session_date', sessionDate);
+      }
+
+      // Simulate transcription progress
+      const transcriptionInterval = setInterval(() => {
         setUploadState(prev => ({
           ...prev,
+          transcriptionProgress: Math.min(prev.transcriptionProgress + 15, 90)
+        }));
+      }, 1000);
+
+      // Upload to backend for transcription
+      const transcriptionResult = await apiUploadFile<EnhancedTranscriptionResponse>('/sesiones/transcribe-with-drive-url-enhanced', formData);
+
+      clearInterval(transcriptionInterval);
+
+      if (transcriptionResult.status === 'completed') {
+        setUploadState(prev => ({
+          ...prev,
+          isTranscribing: false,
           isUploading: false,
-          videoUrl: result.fileUrl!,
-          fileName
+          transcriptionProgress: 100,
+          progress: 100,
+          transcript: transcriptionResult.transcript,
+          scriptSegments: transcriptionResult.script_segments,
+          scriptText: transcriptionResult.script_text
         }));
 
         toast({
-          title: "¡Éxito!",
-          description: "Video subido correctamente a Google Drive"
+          title: "¡Proceso completado!",
+          description: "Video subido a Google Drive y transcripción con diarización generada correctamente"
         });
 
-        onUploadComplete(result.fileUrl, result.fileId);
+        // Use the Google Drive URL from our upload, not from backend
+        onUploadComplete(driveResult.fileUrl!, driveResult.fileId, transcriptionResult.transcript, transcriptionResult.script_segments, transcriptionResult.script_text);
       } else {
-        throw new Error(result.error || 'Upload failed');
+        throw new Error('Enhanced transcription failed with status: ' + transcriptionResult.status);
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
       setUploadState(prev => ({
         ...prev,
         isUploading: false,
-        error: errorMessage
+        isDriveUploading: false,
+        isTranscribing: false,
+        error: errorMessage,
+        progress: 0
       }));
 
       toast({
-        title: "Error de subida",
+        title: "Error en el proceso",
         description: errorMessage,
         variant: "destructive"
       });
@@ -264,6 +370,11 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
     setSelectedFile(null);
     resetUploadState();
   };
+
+  // Calculate overall progress
+  const overallProgress = uploadState.isUploading 
+    ? Math.round((uploadState.driveProgress * 0.7) + (uploadState.transcriptionProgress * 0.3))
+    : 0;
 
   return (
     <Card className="w-full">
@@ -294,6 +405,9 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
             <p className="text-sm text-gray-500">
               Formatos soportados: MP4, AVI, MOV, WMV (máx. 2GB)
             </p>
+            <p className="text-xs text-blue-600 mt-2">
+              Se subirá a Google Drive y se generará la transcripción automáticamente
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -320,15 +434,32 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
             </div>
 
             {uploadState.isUploading && (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span>Subiendo...</span>
-                  <span>{uploadState.progress}%</span>
+                  <span>
+                    {uploadState.isDriveUploading ? 'Subiendo a Google Drive...' : 
+                     uploadState.isTranscribing ? 'Generando transcripción...' : 'Procesando...'}
+                  </span>
+                  <span>{overallProgress}%</span>
                 </div>
-                <Progress value={uploadState.progress} className="w-full" />
-                <div className="flex justify-between text-xs text-gray-500">
-                  <span>{formatFileSize(uploadState.uploadedBytes)} subidos</span>
-                  <span>{formatFileSize(uploadState.totalBytes)} total</span>
+                <Progress value={overallProgress} className="w-full" />
+                
+                {uploadState.isDriveUploading && (
+                  <div className="flex justify-between text-xs text-gray-500">
+                    <span>{formatFileSize(uploadState.uploadedBytes)} subidos</span>
+                    <span>{formatFileSize(uploadState.totalBytes)} total</span>
+                  </div>
+                )}
+                
+                <div className="text-xs text-gray-500 space-y-1">
+                  <div className="flex justify-between">
+                    <span>Google Drive:</span>
+                    <span>{uploadState.driveProgress}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Transcripción:</span>
+                    <span>{uploadState.transcriptionProgress}%</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -341,27 +472,86 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
             )}
 
             {uploadState.videoUrl && (
-              <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                <CheckCircle className="h-5 w-5 text-green-500" />
-                <div className="flex-1">
-                  <p className="text-sm text-green-700 font-medium">
-                    Video subido exitosamente
-                  </p>
-                  <p className="text-xs text-green-600">
-                    Guardado como: {uploadState.fileName}
-                  </p>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <div className="flex-1">
+                    <p className="text-sm text-green-700 font-medium">
+                      Proceso completado exitosamente
+                    </p>
+                    <p className="text-xs text-green-600">
+                      Video en Google Drive y transcripción generada
+                    </p>
+                  </div>
                 </div>
+                
+                {uploadState.transcript && (
+                  <div className="space-y-3">
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-sm text-blue-700 font-medium">
+                          Transcripción con Diarización:
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={uploadState.showScriptFormat ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setUploadState(prev => ({ ...prev, showScriptFormat: true }))}
+                          >
+                            <Users className="h-3 w-3 mr-1" />
+                            Script
+                          </Button>
+                          <Button
+                            variant={!uploadState.showScriptFormat ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setUploadState(prev => ({ ...prev, showScriptFormat: false }))}
+                          >
+                            <FileText className="h-3 w-3 mr-1" />
+                            Texto
+                          </Button>
+                        </div>
+                      </div>
+                      
+                      <div className="max-h-40 overflow-y-auto">
+                        {uploadState.showScriptFormat && uploadState.scriptSegments ? (
+                          <div className="space-y-2">
+                            {uploadState.scriptSegments.slice(0, 3).map((segment, index) => (
+                              <div key={index} className="text-xs">
+                                <span className="font-semibold text-blue-800">
+                                  {segment.speaker_label} [{segment.start_time} - {segment.end_time}]:
+                                </span>
+                                <span className="text-blue-600 ml-2">
+                                  {segment.text}
+                                </span>
+                              </div>
+                            ))}
+                            {uploadState.scriptSegments.length > 3 && (
+                              <p className="text-xs text-blue-500 italic">
+                                ...y {uploadState.scriptSegments.length - 3} segmentos más
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-blue-600 line-clamp-3">
+                            {uploadState.transcript.substring(0, 200)}
+                            {uploadState.transcript.length > 200 ? '...' : ''}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {!uploadState.isUploading && !uploadState.videoUrl && !uploadState.error && (
               <Button 
-                onClick={uploadToGoogleDrive} 
+                onClick={uploadToGoogleDriveAndTranscribe} 
                 className="w-full"
                 disabled={disabled}
               >
                 <Upload className="h-4 w-4 mr-2" />
-                Subir a Google Drive
+                Subir a Google Drive y Transcribir
               </Button>
             )}
           </div>
@@ -372,7 +562,8 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
           type="file"
           accept="video/*"
           onChange={handleFileInputChange}
-          className="hidden"          disabled={disabled}
+          className="hidden"
+          disabled={disabled}
         />
       </CardContent>
     </Card>

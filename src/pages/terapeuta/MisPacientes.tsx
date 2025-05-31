@@ -49,18 +49,30 @@ const MisPacientes = () => {
   const [isAddPatientOpen, setIsAddPatientOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [patientToDelete, setPatientToDelete] = useState<string | null>(null);
-  const [newPatient, setNewPatient] = useState({
+  const [newPatient, setNewPatient] = useState<{
+    nombre: string;
+    apellido: string;
+    edad: number | null;
+    estado_civil: string | null;
+    profesion_ocupacion: string | null;
+    nivel_escolaridad: string | null;
+    ha_hecho_terapia: boolean | null;
+    ha_hecho_psicodelicos: boolean | null;
+    ha_hecho_constelaciones: boolean | null;
+    propuesta_terapia: string | null;
+    // tipo_servicio removed - will be derived from sessions
+  }>({
     nombre: "",
     apellido: "",
-    edad: null as number | null,
-    estado_civil: null as string | null,
-    profesion_ocupacion: null as string | null,
-    nivel_escolaridad: null as string | null,
-    ha_hecho_terapia: null as boolean | null,
-    ha_hecho_psicodelicos: null as boolean | null,
-    ha_hecho_constelaciones: null as boolean | null,
-    propuesta_terapia: null as string | null,
-    tipo_servicio: "psicoterapia" as "psicoterapia" | "psicodelicos" | "ambos",
+    edad: null,
+    estado_civil: null,
+    profesion_ocupacion: null,
+    nivel_escolaridad: null,
+    ha_hecho_terapia: null,
+    ha_hecho_psicodelicos: null,
+    ha_hecho_constelaciones: null,
+    propuesta_terapia: null,
+    // tipo_servicio: "psicoterapia", // Removed - no longer needed at creation
   });
   const [loading, setLoading] = useState(true);
 
@@ -180,7 +192,7 @@ const MisPacientes = () => {
         ha_hecho_psicodelicos: newPatient.ha_hecho_psicodelicos, // This can be null (Optional)
         ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones, // This can be null (Optional)
         propuesta_terapia: newPatient.propuesta_terapia || "", // Backend expects str, not null
-        tipo_servicio: newPatient.tipo_servicio
+        // tipo_servicio removed - will be derived from sessions
         // Note: NO terapeuta_id here - backend handles this automatically
       };
         console.log('[MisPacientes] Sending patient data to API:', patientDataToSend);
@@ -210,7 +222,7 @@ const MisPacientes = () => {
         ha_hecho_psicodelicos: createdPatientResponse.ha_hecho_psicodelicos,
         ha_hecho_constelaciones: createdPatientResponse.ha_hecho_constelaciones,
         propuesta_terapia: createdPatientResponse.propuesta_terapia,
-        tipo_servicio: createdPatientResponse.tipo_servicio,
+        tipo_servicio: createdPatientResponse.tipo_servicio, // Now nullable - derived from sessions
         fecha_creacion: createdPatientResponse.fecha_creacion,
         terapeuta_id: createdPatientResponse.terapeuta_id
       };
@@ -232,7 +244,7 @@ const MisPacientes = () => {
         ha_hecho_psicodelicos: null,
         ha_hecho_constelaciones: null,
         propuesta_terapia: null,
-        tipo_servicio: "psicoterapia",
+        // tipo_servicio: "psicoterapia", // Removed - no longer needed at creation
       });
       
       toast.success("Paciente creado con éxito", {
@@ -273,25 +285,31 @@ const MisPacientes = () => {
     setIsDeleteDialogOpen(true);
   };
 
-  const getServiceBadges = (tipo_servicio: string) => {
+  const getServiceBadges = (tipo_servicio: string | null) => {
+    if (!tipo_servicio) {
+      return (
+        <Badge variant="outline" className="text-gray-500">
+          Sin sesiones
+        </Badge>
+      );
+    }
+
     const badges = [];
     if (tipo_servicio === "psicoterapia" || tipo_servicio === "ambos") {
       badges.push(
-        <Badge key="psicoterapia" variant="secondary" className="bg-blue-100 text-blue-800">
-          <Brain className="w-3 h-3 mr-1" />
+        <Badge key="psicoterapia" variant="default" className="bg-blue-500 text-white">
           Psicoterapia
         </Badge>
       );
     }
     if (tipo_servicio === "psicodelicos" || tipo_servicio === "ambos") {
       badges.push(
-        <Badge key="psicodelicos" variant="secondary" className="bg-green-100 text-green-800">
-          <Leaf className="w-3 h-3 mr-1" />
+        <Badge key="psicodelicos" variant="default" className="bg-purple-500 text-white">
           Psicodélicos
         </Badge>
       );
     }
-    return badges;
+    return <div className="flex flex-wrap gap-1">{badges}</div>;
   };
 
   const handlePatientClick = (patientId: string) => {
@@ -520,20 +538,6 @@ const MisPacientes = () => {
                    />
                    <Label htmlFor="ha_hecho_constelaciones">¿Ha hecho constelaciones antes?</Label>
                  </div>
-               </div>
-               <div className="space-y-1 md:col-span-2">
-                 <Label htmlFor="tipo_servicio">Tipo de servicio *</Label>
-                 <select
-                   id="tipo_servicio"
-                   value={newPatient.tipo_servicio}
-                   onChange={(e) => setNewPatient({ ...newPatient, tipo_servicio: e.target.value as "psicoterapia" | "psicodelicos" | "ambos" })}
-                   className="w-full px-3 py-2 border rounded-md bg-background text-foreground" 
-                   required
-                 >
-                   <option value="psicoterapia">Psicoterapia</option>
-                   <option value="psicodelicos">Psicodélicos</option>
-                   <option value="ambos">Ambos</option>
-                 </select>
                </div>
              </div>
              <DialogFooter>

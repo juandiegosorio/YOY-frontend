@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { createAuthFetchHeaders } from '@/lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -27,11 +28,9 @@ export default function LoginPage() {
       try {
         const response = await fetch(`${API_URL}/api/auth/google`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: createAuthFetchHeaders(),
           body: JSON.stringify({
-            token: tokenResponse.access_token, // Send Google access_token
+            token: tokenResponse.access_token,
             role: role,
           }),
         });
@@ -62,9 +61,7 @@ export default function LoginPage() {
     try {
       const response = await fetch(`${API_URL}/api/auth/login/patient`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: createAuthFetchHeaders(),
         body: JSON.stringify({
           email,
           contrasenia,

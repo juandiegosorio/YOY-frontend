@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { createAuthFetchHeaders } from '@/lib/api';
 
 export default function RegisterPage() {
   const [role, setRole] = useState<'terapeuta' | 'paciente'>('paciente');
@@ -22,9 +23,7 @@ export default function RegisterPage() {
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/google`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: createAuthFetchHeaders(),
         body: JSON.stringify({
           token: credentialResponse.credential,
           role: role
@@ -55,9 +54,7 @@ export default function RegisterPage() {
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/register/patient`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: createAuthFetchHeaders(),
         body: JSON.stringify({
           name,
           email,

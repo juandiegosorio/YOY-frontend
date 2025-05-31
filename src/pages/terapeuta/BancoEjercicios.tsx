@@ -63,6 +63,7 @@ interface Exercise {
   categoria: string | null;
   archivo_url: string | null;
   fecha_creacion: string;
+  terapeuta_id?: string;
 }
 
 interface Module {
@@ -70,6 +71,7 @@ interface Module {
   titulo: string;
   descripcion: string | null;
   fecha_creacion: string;
+  terapeuta_id?: string;
 }
 
 interface ModuleExercise {
@@ -148,15 +150,29 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchExercises = async () => {
       try {
+        console.log('🔄 Fetching exercises...');
         const data = (await apiGet("/ejercicios/")) as unknown as Exercise[];
-        setExercises(data);
+        console.log('✅ Exercises fetched successfully:', data);
+        setExercises(Array.isArray(data) ? data : []);
       } catch (error) {
-        console.error("Error fetching exercises:", error);
-        toast({
-          title: "Error",
-          description: "No se pudieron cargar los ejercicios. Por favor, intenta de nuevo.",
-          variant: "destructive",
-        });
+        console.error("❌ Error fetching exercises:", error);
+        console.error("Error details:", error instanceof Error ? error.message : error);
+        setExercises([]); // Set to empty array on error
+        
+        // Check if it's an authentication error
+        if (error instanceof Error && (error.message.includes('401') || error.message.includes('unauthorized'))) {
+          toast({
+            title: "Error de Autenticación",
+            description: "Por favor, inicia sesión nuevamente para acceder a los ejercicios.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Error",
+            description: "No se pudieron cargar los ejercicios. Por favor, intenta de nuevo.",
+            variant: "destructive",
+          });
+        }
       } finally {
         setLoadingExercises(false);
       }
@@ -169,15 +185,29 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchModules = async () => {
       try {
+        console.log('🔄 Fetching modules...');
         const data = (await apiGet("/modulos/")) as unknown as Module[];
-        setModules(data);
+        console.log('✅ Modules fetched successfully:', data);
+        setModules(Array.isArray(data) ? data : []);
       } catch (error) {
-        console.error("Error fetching modules:", error);
-        toast({
-          title: "Error",
-          description: "No se pudieron cargar los módulos. Por favor, intenta de nuevo.",
-          variant: "destructive",
-        });
+        console.error("❌ Error fetching modules:", error);
+        console.error("Error details:", error instanceof Error ? error.message : error);
+        setModules([]); // Set to empty array on error
+        
+        // Check if it's an authentication error
+        if (error instanceof Error && (error.message.includes('401') || error.message.includes('unauthorized'))) {
+          toast({
+            title: "Error de Autenticación",
+            description: "Por favor, inicia sesión nuevamente para acceder a los módulos.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Error",
+            description: "No se pudieron cargar los módulos. Por favor, intenta de nuevo.",
+            variant: "destructive",
+          });
+        }
       } finally {
         setLoadingModules(false);
       }
@@ -191,9 +221,10 @@ const BancoEjercicios = () => {
     const fetchPatients = async () => {
       try {
         const data = (await apiGet("/pacientes/")) as unknown as PatientFrontend[];
-        setPatients(data);
+        setPatients(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Error fetching patients:", error);
+        setPatients([]); // Set to empty array on error
         toast({
           title: "Error",
           description: "No se pudieron cargar los pacientes. Por favor, intenta de nuevo.",
@@ -719,12 +750,12 @@ const BancoEjercicios = () => {
   };
 
   // Filter functions
-  const filteredExercises = exercises.filter(exercise =>
+  const filteredExercises = (exercises || []).filter(exercise =>
     exercise.titulo.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (exercise.descripcion && exercise.descripcion.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
-  const filteredModules = modules.filter(module =>
+  const filteredModules = (modules || []).filter(module =>
     module.titulo.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (module.descripcion && module.descripcion.toLowerCase().includes(searchQuery.toLowerCase()))
   );
@@ -967,14 +998,17 @@ const BancoEjercicios = () => {
           <DialogHeader>
             <DialogTitle>{selectedExercise?.titulo}</DialogTitle>
             <DialogDescription>
-              {selectedExercise?.categoria && (
-                <Badge variant="outline" className="mt-2">
-                  {selectedExercise.categoria}
-                </Badge>
-              )}
+              Detalles del ejercicio
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedExercise?.categoria && (
+              <div>
+                <Badge variant="outline">
+                  {selectedExercise.categoria}
+                </Badge>
+              </div>
+            )}
             {selectedExercise?.descripcion && (
             <div>
                 <h3 className="text-sm font-semibold mb-2">Descripción</h3>

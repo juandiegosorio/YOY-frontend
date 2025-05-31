@@ -14,9 +14,10 @@ import {
   Loader2,
   Trash2,
   BookOpen,
-  ExternalLink
+  ExternalLink,
+  Video
 } from "lucide-react";
-import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI } from "@/lib/api";
+import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +61,7 @@ interface Session {
   cantidad?: number;
   observaciones?: string;
   video_url?: string;
+  transcripcion?: string;
 }
 
 interface Exercise {
@@ -70,6 +72,7 @@ interface Exercise {
   asignado_en: string;
   paciente_id?: number;
   archivo_url?: string;
+  terapeuta_id?: string;
 }
 
 interface PacienteEjercicio {
@@ -85,6 +88,7 @@ interface Module {
   fecha_creacion: string;
   asignado_en?: string;
   paciente_id?: number;
+  terapeuta_id?: string;
 }
 
 interface PacienteModulo {
@@ -109,6 +113,7 @@ interface BaseSessionData {
   numero_sesion: number;
   tipo_sesion: "psicoterapia" | "psicodelica";
   video_url?: string;
+  transcripcion?: string;
 }
 
 interface PsicoterapiaSessionData extends BaseSessionData {
@@ -187,6 +192,9 @@ const PatientDetail = () => {
   // Video upload state
   const [videoUrl, setVideoUrl] = useState<string>("");
   const [isVideoUploading, setIsVideoUploading] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcriptPreview, setTranscriptPreview] = useState<string>("");
+  const [isTranscriptLoading, setIsTranscriptLoading] = useState(false);
 
   // Exercise assignment state
   const [selectedExercise, setSelectedExercise] = useState("");
@@ -197,10 +205,25 @@ const PatientDetail = () => {
     setIsVideoUploading(true);
   };
 
-  const handleVideoUploadComplete = (uploadedVideoUrl: string, _fileId: string) => {
+  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
-    toast.success("Video subido correctamente");
+    
+    if (transcript) {
+      // Use script_text for database storage if available, otherwise fall back to plain transcript
+      setTranscriptPreview(scriptText || transcript);
+      // Note: scriptSegments are available but we're not storing them separately
+      // The scriptText contains the formatted script with speaker diarization
+      toast.success("Video subido y transcripción con diarización generada correctamente", {
+        description: "Revisa la transcripción formateada antes de guardar la sesión.",
+        duration: 4000,
+      });
+    } else {
+      toast.success("Video subido correctamente", {
+        description: "El video se ha subido a Google Drive.",
+        duration: 3000,
+      });
+    }
   };
 
   const handleVideoUploadError = (error: string) => {
@@ -248,6 +271,8 @@ const PatientDetail = () => {
     // Reset video upload
     setVideoUrl("");
     setIsVideoUploading(false);
+    setTranscriptPreview("");
+    setIsTranscriptLoading(false);
     
     // Reset video upload component
     if (videoUploadRef.current) {
@@ -471,6 +496,7 @@ const PatientDetail = () => {
         numero_sesion: numeroSesion,
         tipo_sesion: sessionType,
         video_url: videoUrl || undefined,
+        transcripcion: transcriptPreview || undefined, // Include the transcript preview
         ...(sessionType === "psicoterapia" ? {
           notas: notasPsicoterapia,
           temas_importantes: temasImportantes
@@ -492,10 +518,22 @@ const PatientDetail = () => {
       const patientName = `${patient.nombre} ${patient.apellido}`;
       console.log("Patient name for toast:", patientName);
       
-      toast.success(`¡Sesión guardada exitosamente!`, {
-        description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
-        duration: 4000,
-      });
+      if (videoUrl && transcriptPreview) {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con transcripción.`,
+          duration: 4000,
+        });
+      } else if (videoUrl) {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con video.`,
+          duration: 4000,
+        });
+      } else {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
+          duration: 4000,
+        });
+      }
       
       console.log("✅ Toast called, about to reset fields...");
 
@@ -523,6 +561,7 @@ const PatientDetail = () => {
       toast.error(errorMessage);
     } finally {
       setSessionFormLoading(false);
+      setIsTranscribing(false);
     }
   };
 
@@ -813,38 +852,40 @@ const PatientDetail = () => {
     }
   };
 
-  const getServiceBadges = (tipo_servicio: string) => {
+  const getServiceBadges = (tipo_servicio: string | null) => {
+    if (!tipo_servicio) {
+      return (
+        <Badge variant="outline" className="text-gray-500">
+          Sin sesiones
+        </Badge>
+      );
+    }
+
     const badges = [];
     if (tipo_servicio === "psicoterapia" || tipo_servicio === "ambos") {
       badges.push(
-        <Badge key="psicoterapia" variant="secondary" className="bg-blue-100 text-blue-800">
-          <Brain className="w-3 h-3 mr-1" />
+        <Badge key="psicoterapia" variant="default" className="bg-blue-500 text-white">
           Psicoterapia
         </Badge>
       );
     }
     if (tipo_servicio === "psicodelicos" || tipo_servicio === "ambos") {
       badges.push(
-        <Badge key="psicodelicos" variant="secondary" className="bg-green-100 text-green-800">
-          <Leaf className="w-3 h-3 mr-1" />
+        <Badge key="psicodelicos" variant="default" className="bg-purple-500 text-white">
           Psicodélicos
         </Badge>
       );
     }
-    return badges;
+    return <div className="flex flex-wrap gap-1">{badges}</div>;
   };
 
   const getAvailableSessionTypes = () => {
-    if (!patient) return [];
-    
-    const types = [];
-    if (patient.tipo_servicio === "psicoterapia" || patient.tipo_servicio === "ambos") {
-      types.push({ value: "psicoterapia", label: "Psicoterapia" });
-    }
-    if (patient.tipo_servicio === "psicodelicos" || patient.tipo_servicio === "ambos") {
-      types.push({ value: "psicodelica", label: "Psicodélica" });
-    }
-    return types;
+    // Since service types are now derived from sessions, 
+    // therapists can create any type of session for any patient
+    return [
+      { value: "psicoterapia", label: "Psicoterapia" },
+      { value: "psicodelica", label: "Psicodélica" }
+    ];
   };
 
   const handleSessionClick = (session: Session) => {
@@ -1023,80 +1064,162 @@ const PatientDetail = () => {
                         <div>{new Date(selectedSession.fecha).toLocaleDateString()}</div>
                       </div>
                       
-                      {selectedSession.video_url && (
-                        <div>
-                          <span className="font-medium text-gray-600">Video:</span>
-                          <div className="text-sm">
-                            <a 
-                              href={selectedSession.video_url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:underline"
-                            >
-                              Ver video de la sesión
-                            </a>
-                          </div>
-                        </div>
-                      )}
-                      
+                      {/* Session Type Specific Fields */}
                       {selectedSession.tipo_sesion === "psicoterapia" && (
                         <>
                           {selectedSession.notas && (
                             <div>
-                              <span className="font-medium text-gray-600">Notas:</span>
-                              <div className="text-sm bg-gray-50 p-3 rounded mt-1">
-                                {selectedSession.notas}
+                              <h4 className="font-semibold mb-2 flex items-center">
+                                <FileText className="w-4 h-4 mr-2" />
+                                Notas de la Sesión
+                              </h4>
+                              <div className="bg-gray-50 p-4 rounded-lg">
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                  {selectedSession.notas}
+                                </p>
                               </div>
                             </div>
                           )}
+                          
                           {selectedSession.temas_importantes && (
                             <div>
-                              <span className="font-medium text-gray-600">Temas Importantes:</span>
-                              <div className="text-sm bg-gray-50 p-3 rounded mt-1">
-                                {selectedSession.temas_importantes}
+                              <h4 className="font-semibold mb-2 flex items-center">
+                                <MessageSquare className="w-4 h-4 mr-2" />
+                                Temas Importantes
+                              </h4>
+                              <div className="bg-blue-50 p-4 rounded-lg">
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                  {selectedSession.temas_importantes}
+                                </p>
                               </div>
                             </div>
                           )}
                         </>
                       )}
-                      
+
                       {selectedSession.tipo_sesion === "psicodelica" && (
                         <>
                           {selectedSession.intencion && (
                             <div>
-                              <span className="font-medium text-gray-600">Intención:</span>
-                              <div className="text-sm bg-gray-50 p-3 rounded mt-1">
-                                {selectedSession.intencion}
+                              <h4 className="font-semibold mb-2 flex items-center">
+                                <Leaf className="w-4 h-4 mr-2" />
+                                Intención
+                              </h4>
+                              <div className="bg-green-50 p-4 rounded-lg">
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                  {selectedSession.intencion}
+                                </p>
                               </div>
                             </div>
                           )}
-                          {selectedSession.tipo_medicina && (
-                            <div>
-                              <span className="font-medium text-gray-600">Tipo de Medicina:</span>
-                              <div>{selectedSession.tipo_medicina}</div>
-                            </div>
-                          )}
-                          {selectedSession.cantidad && (
-                            <div>
-                              <span className="font-medium text-gray-600">Cantidad:</span>
-                              <div>{selectedSession.cantidad} mg</div>
-                            </div>
-                          )}
+                          
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {selectedSession.tipo_medicina && (
+                              <div>
+                                <span className="font-medium text-gray-600">Tipo de Medicina:</span>
+                                <div className="mt-1">
+                                  <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                                    {selectedSession.tipo_medicina}
+                                  </Badge>
+                                </div>
+                              </div>
+                            )}
+                            
+                            {selectedSession.cantidad !== undefined && selectedSession.cantidad !== null && (
+                              <div>
+                                <span className="font-medium text-gray-600">Cantidad:</span>
+                                <div className="mt-1">
+                                  <span className="text-sm bg-gray-100 px-2 py-1 rounded">
+                                    {selectedSession.cantidad}
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          
                           {selectedSession.observaciones && (
                             <div>
-                              <span className="font-medium text-gray-600">Observaciones:</span>
-                              <div className="text-sm bg-gray-50 p-3 rounded mt-1">
-                                {selectedSession.observaciones}
+                              <h4 className="font-semibold mb-2 flex items-center">
+                                <FileText className="w-4 h-4 mr-2" />
+                                Observaciones
+                              </h4>
+                              <div className="bg-gray-50 p-4 rounded-lg">
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                  {selectedSession.observaciones}
+                                </p>
                               </div>
                             </div>
                           )}
                         </>
                       )}
+
+                      {/* Video URL Section */}
+                      {selectedSession.video_url && (
+                        <div>
+                          <h4 className="font-semibold mb-2 flex items-center">
+                            <Video className="w-4 h-4 mr-2" />
+                            Video de la Sesión
+                          </h4>
+                          <div className="bg-gray-50 p-3 rounded-lg">
+                            <a 
+                              href={selectedSession.video_url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 flex items-center"
+                            >
+                              <ExternalLink className="w-4 h-4 mr-2" />
+                              Ver Video
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Transcription Section */}
+                      {selectedSession.transcripcion && (
+                        <div>
+                          <h4 className="font-semibold mb-2 flex items-center">
+                            <FileText className="w-4 h-4 mr-2" />
+                            Transcripción Automática
+                          </h4>
+                          <div className="bg-gray-50 p-4 rounded-lg max-h-60 overflow-y-auto">
+                            <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                              {selectedSession.transcripcion}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Show message if video exists but no transcription */}
+                      {selectedSession.video_url && !selectedSession.transcripcion && (
+                        <div>
+                          <h4 className="font-semibold mb-2 flex items-center">
+                            <FileText className="w-4 h-4 mr-2" />
+                            Transcripción
+                          </h4>
+                          <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg">
+                            <p className="text-sm text-yellow-800">
+                              La transcripción automática estará disponible en breve para esta sesión.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Session Timestamps */}
+                      <div className="pt-4 border-t">
+                        <div className="text-xs text-gray-500 space-y-1">
+                          <div>
+                            <span className="font-medium">Creada:</span> {new Date(selectedSession.created_at).toLocaleString()}
+                          </div>
+                          <div>
+                            <span className="font-medium">ID de sesión:</span> {selectedSession.id}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-gray-500">
-                    Selecciona una sesión para ver sus detalles
+                  <div className="text-gray-500 text-center py-8">
+                    Selecciona una sesión para ver los detalles
                   </div>
                 )}
               </CardContent>
@@ -1264,14 +1387,46 @@ const PatientDetail = () => {
                     ref={videoUploadRef}
                     patientName={`${patient.nombre} ${patient.apellido}`}
                     sessionDate={fecha}
+                    sessionNumber={numeroSesion}
+                    sessionType={sessionType}
                     onUploadStart={handleVideoUploadStart}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
                     disabled={sessionFormLoading}
                   />
+                  
+                  {/* Video Upload Status */}
                   {videoUrl && (
                     <div className="text-sm text-green-600">
                       ✓ Video subido correctamente
+                    </div>
+                  )}
+                  
+                  {/* Transcription Loading */}
+                  {isTranscriptLoading && (
+                    <div className="flex items-center space-x-2 text-sm text-blue-600">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Generando transcripción automática...</span>
+                    </div>
+                  )}
+                  
+                  {/* Transcript Preview */}
+                  {transcriptPreview && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-semibold">Transcripción Generada</Label>
+                        <span className="text-xs text-gray-500">Puedes editar si es necesario</span>
+                      </div>
+                      <Textarea
+                        value={transcriptPreview}
+                        onChange={(e) => setTranscriptPreview(e.target.value)}
+                        placeholder="Transcripción del video..."
+                        className="min-h-[120px]"
+                        disabled={sessionFormLoading}
+                      />
+                      <div className="text-xs text-gray-600">
+                        Esta transcripción se guardará automáticamente con la sesión.
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1281,7 +1436,7 @@ const PatientDetail = () => {
             <Button
               className="w-full"
               onClick={handleCreateSession}
-              disabled={sessionFormLoading || isVideoUploading}
+              disabled={sessionFormLoading || isVideoUploading || isTranscriptLoading}
             >
               {sessionFormLoading ? (
                 <>
@@ -1292,6 +1447,11 @@ const PatientDetail = () => {
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Subiendo video...
+                </>
+              ) : isTranscriptLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generando transcripción...
                 </>
               ) : (
                 <>

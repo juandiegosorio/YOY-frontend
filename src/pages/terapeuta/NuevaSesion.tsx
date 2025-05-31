@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { 
   Tabs,
@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/useAuth";
 import VideoUpload, { VideoUploadRef } from "@/components/VideoUpload";
-import { apiGet, apiPost, formatDateForAPI } from "@/lib/api";
+import { apiGet, apiPost, formatDateForAPI, ScriptSegment } from "@/lib/api";
 import { Patient, PatientFrontend } from "@/types/patient";
 
 // Add type for session type
@@ -38,6 +38,7 @@ interface BaseSessionData {
   numero_sesion: number;
   tipo_sesion: "psicoterapia" | "psicodelica";
   video_url?: string;
+  transcripcion?: string;
 }
 
 interface PsicoterapiaSessionData extends BaseSessionData {
@@ -82,16 +83,34 @@ const NuevaSesion = () => {
   // Video upload state
   const [videoUrl, setVideoUrl] = useState<string>("");
   const [isVideoUploading, setIsVideoUploading] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcriptPreview, setTranscriptPreview] = useState<string>("");
+  const [isTranscriptLoading, setIsTranscriptLoading] = useState(false);
 
   // Video upload handlers
   const handleVideoUploadStart = () => {
     setIsVideoUploading(true);
   };
 
-  const handleVideoUploadComplete = (uploadedVideoUrl: string, _fileId: string) => {
+  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
-    toast.success("Video subido correctamente");
+    
+    if (transcript) {
+      // Use script_text for database storage if available, otherwise fall back to plain transcript
+      setTranscriptPreview(scriptText || transcript);
+      // Note: scriptSegments are available but we're not storing them separately
+      // The scriptText contains the formatted script with speaker diarization
+      toast.success("Video subido y transcripción con diarización generada correctamente", {
+        description: "Revisa la transcripción formateada antes de guardar la sesión.",
+        duration: 4000,
+      });
+    } else {
+      toast.success("Video subido correctamente", {
+        description: "El video se ha subido a Google Drive.",
+        duration: 3000,
+      });
+    }
   };
 
   const handleVideoUploadError = (error: string) => {
@@ -138,9 +157,11 @@ const NuevaSesion = () => {
     setCantidad(null);
     setObservaciones("");
     
-    // Reset video upload
+    // Reset video upload and transcription
     setVideoUrl("");
     setIsVideoUploading(false);
+    setTranscriptPreview("");
+    setIsTranscriptLoading(false);
     
     // Reset video upload component
     if (videoUploadRef.current) {
@@ -242,6 +263,7 @@ const NuevaSesion = () => {
         numero_sesion: numeroSesion,
         tipo_sesion: sessionType,
         video_url: videoUrl || undefined,
+        transcripcion: transcriptPreview || undefined, // Include the transcript preview
         ...(sessionType === "psicoterapia" ? {
           notas: notasPsicoterapia,
           temas_importantes: temasImportantes
@@ -255,7 +277,7 @@ const NuevaSesion = () => {
 
       console.log("Session data to send:", sessionData);
 
-      await apiPost('/sesiones/', sessionData);
+      const response = await apiPost('/sesiones/', sessionData);
 
       console.log("✅ Session saved successfully! About to show toast...");
       
@@ -263,10 +285,22 @@ const NuevaSesion = () => {
       const patientName = patients.find(p => p.id === selectedPatient)?.nombre || 'el paciente';
       console.log("Patient name for toast:", patientName);
       
-      toast.success(`¡Sesión guardada exitosamente!`, {
-        description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
-        duration: 4000,
-      });
+      if (videoUrl && transcriptPreview) {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con transcripción.`,
+          duration: 4000,
+        });
+      } else if (videoUrl) {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con video.`,
+          duration: 4000,
+        });
+      } else {
+        toast.success(`¡Sesión guardada exitosamente!`, {
+          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
+          duration: 4000,
+        });
+      }
       
       console.log("✅ Toast called, about to reset fields...");
 
@@ -286,6 +320,7 @@ const NuevaSesion = () => {
       toast.error(errorMessage);
     } finally {
       setLoading(false);
+      setIsTranscribing(false);
     }
   };
 
@@ -458,6 +493,8 @@ const NuevaSesion = () => {
                     ref={videoUploadRef}
                     patientName={patients.find(p => p.id === selectedPatient)?.nombre || ""}
                     sessionDate={fecha}
+                    sessionNumber={numeroSesion}
+                    sessionType={sessionType}
                     onUploadStart={handleVideoUploadStart}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
@@ -468,9 +505,39 @@ const NuevaSesion = () => {
                     Selecciona un paciente para poder subir un video
                   </div>
                 )}
+                
+                {/* Video Upload Status */}
                 {videoUrl && (
                   <div className="text-sm text-green-600">
                     ✓ Video subido correctamente
+                  </div>
+                )}
+                
+                {/* Transcription Loading */}
+                {isTranscriptLoading && (
+                  <div className="flex items-center space-x-2 text-sm text-blue-600">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Generando transcripción automática...</span>
+                  </div>
+                )}
+                
+                {/* Transcript Preview */}
+                {transcriptPreview && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-semibold">Transcripción Generada</Label>
+                      <span className="text-xs text-gray-500">Puedes editar si es necesario</span>
+                    </div>
+                    <Textarea
+                      value={transcriptPreview}
+                      onChange={(e) => setTranscriptPreview(e.target.value)}
+                      placeholder="Transcripción del video..."
+                      className="min-h-[120px]"
+                      disabled={loading}
+                    />
+                    <div className="text-xs text-gray-600">
+                      Esta transcripción se guardará automáticamente con la sesión.
+                    </div>
                   </div>
                 )}
               </div>
@@ -481,13 +548,14 @@ const NuevaSesion = () => {
             className="w-full"
             onClick={() => {
               console.log("Button clicked!");
-              console.log("Button disabled state:", loading || !selectedPatient || isVideoUploading);
+              console.log("Button disabled state:", loading || !selectedPatient || isVideoUploading || isTranscriptLoading);
               console.log("Loading:", loading);
               console.log("Selected patient:", selectedPatient);
               console.log("Video uploading:", isVideoUploading);
+              console.log("Transcript loading:", isTranscriptLoading);
               handleSaveSession();
             }}
-            disabled={loading || !selectedPatient || isVideoUploading}
+            disabled={loading || !selectedPatient || isVideoUploading || isTranscriptLoading}
           >
             {loading ? (
               <>
@@ -498,6 +566,11 @@ const NuevaSesion = () => {
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Subiendo video...
+              </>
+            ) : isTranscriptLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Generando transcripción...
               </>
             ) : (
               <>
