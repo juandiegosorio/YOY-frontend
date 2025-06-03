@@ -9,6 +9,7 @@ import {
   Plus,
   Clock,
   User,
+  Users,
   MessageSquare,
   Save,
   Loader2,
@@ -62,6 +63,7 @@ interface Session {
   observaciones?: string;
   video_url?: string;
   transcripcion?: string;
+  num_voces?: number; // Number of speakers in the video for transcription
 }
 
 interface Exercise {
@@ -114,6 +116,7 @@ interface BaseSessionData {
   tipo_sesion: "psicoterapia" | "psicodelica";
   video_url?: string;
   transcripcion?: string;
+  num_voces?: number; // Number of speakers in the video for transcription
 }
 
 interface PsicoterapiaSessionData extends BaseSessionData {
@@ -195,6 +198,7 @@ const PatientDetail = () => {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState<string>("");
   const [isTranscriptLoading, setIsTranscriptLoading] = useState(false);
+  const [numSpeakers, setNumSpeakers] = useState<number>(2); // Number of speakers in the video
 
   // Exercise assignment state
   const [selectedExercise, setSelectedExercise] = useState("");
@@ -273,6 +277,7 @@ const PatientDetail = () => {
     setIsVideoUploading(false);
     setTranscriptPreview("");
     setIsTranscriptLoading(false);
+    setNumSpeakers(2); // Reset to default number of speakers
     
     // Reset video upload component
     if (videoUploadRef.current) {
@@ -452,46 +457,34 @@ const PatientDetail = () => {
 
   const handleCreateSession = async () => {
     console.log("handleCreateSession called");
-    console.log("Patient ID:", id);
-    console.log("Session type:", sessionType);
-    console.log("User:", user);
+    console.log("📊 Current numSpeakers state:", numSpeakers);
     
     if (!patient) {
-      toast.error("Error: no se encontró información del paciente");
+      toast.error("No hay datos del paciente");
       return;
     }
 
-    // Validate required fields based on session type
-    if (sessionType === "psicoterapia") {
-      console.log("Validating psicoterapia fields:", { notasPsicoterapia });
-      if (!notasPsicoterapia.trim()) {
-        toast.error("Las notas son requeridas para sesiones de psicoterapia");
-        return;
-      }
-    } else if (sessionType === "psicodelica") {
-      console.log("Validating psicodelica fields:", { intencion, tipoMedicina });
-      if (!intencion.trim() || !tipoMedicina.trim()) {
-        toast.error("La intención y tipo de medicina son requeridos para sesiones psicodélicas");
-        return;
-      }
-    }
+    setSessionFormLoading(true);
+    console.log("✅ Loading state set to true");
 
     try {
-      console.log("Starting session save process...");
-      setSessionFormLoading(true);
-      
-      // Validate terapeuta_id
-      if (!user?.id) {
-        console.log("User ID validation failed:", user);
-        toast.error("No se pudo obtener la información del terapeuta. Por favor, vuelve a iniciar sesión.");
+      // Validation for psicoterapia
+      if (sessionType === "psicoterapia" && (!notasPsicoterapia.trim() || !temasImportantes.trim())) {
+        toast.error("Por favor, completa todos los campos de psicoterapia");
+        setSessionFormLoading(false);
         return;
       }
-      
-      console.log("Creating session with user ID:", user.id);
-      
-      const sessionData: SessionData = {
+
+      // Validation for psicodelica
+      if (sessionType === "psicodelica" && (!intencion.trim() || !tipoMedicina.trim() || cantidad === null || !observaciones.trim())) {
+        toast.error("Por favor, completa todos los campos de psicodélica");
+        setSessionFormLoading(false);
+        return;
+      }
+
+      const sessionData = {
         paciente_id: parseInt(patient.id),
-        terapeuta_id: user?.id || "",
+        terapeuta_id: user?.id || patient.terapeuta_id, // Use authenticated user ID or patient's assigned therapist
         fecha: formatDateForAPI(fecha), // Convert date to full datetime format
         numero_sesion: numeroSesion,
         tipo_sesion: sessionType,
@@ -505,10 +498,19 @@ const PatientDetail = () => {
           tipo_medicina: tipoMedicina,
           cantidad: cantidad || 0,
           observaciones
-        })
+        }),
+        num_voces: numSpeakers, // Number of speakers in the video for transcription
       };
 
-      console.log("Session data to send:", sessionData);
+      console.log("📋 Session data to send:", sessionData);
+      console.log("📊 num_voces in session data:", sessionData.num_voces);
+
+      // Validate terapeuta_id before sending
+      if (!sessionData.terapeuta_id) {
+        toast.error("No se pudo obtener la información del terapeuta. Por favor, vuelve a iniciar sesión.");
+        setSessionFormLoading(false);
+        return;
+      }
 
       await apiPost('/sesiones/', sessionData);
 
@@ -1204,6 +1206,24 @@ const PatientDetail = () => {
                         </div>
                       )}
 
+                      {/* Number of Speakers - Only show if video and transcript exist */}
+                      {selectedSession.video_url && selectedSession.transcripcion && selectedSession.num_voces && (
+                        <div>
+                          <h4 className="font-semibold mb-2 flex items-center">
+                            <Users className="w-4 h-4 mr-2" />
+                            Configuración de Transcripción
+                          </h4>
+                          <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
+                            <p className="text-sm text-blue-800">
+                              <span className="font-medium">Número de voces detectadas:</span> {selectedSession.num_voces}
+                              {selectedSession.num_voces === 1 && " (solo paciente)"}
+                              {selectedSession.num_voces === 2 && " (paciente + terapeuta)"}
+                              {selectedSession.num_voces >= 3 && " (sesión grupal)"}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Session Timestamps */}
                       <div className="pt-4 border-t">
                         <div className="text-xs text-gray-500 space-y-1">
@@ -1284,6 +1304,35 @@ const PatientDetail = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="numSpeakers" className="flex items-center gap-2">
+                      <Users className="w-4 h-4" />
+                      Número de Voces en el Video
+                    </Label>
+                    <Select
+                      value={numSpeakers.toString()}
+                      onValueChange={(value) => {
+                        console.log("🔄 numSpeakers changing from", numSpeakers, "to", parseInt(value));
+                        setNumSpeakers(parseInt(value));
+                      }}
+                      disabled={sessionFormLoading}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecciona el número de voces" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 voz (solo paciente)</SelectItem>
+                        <SelectItem value="2">2 voces (paciente + terapeuta)</SelectItem>
+                        <SelectItem value="3">3 voces (sesión grupal)</SelectItem>
+                        <SelectItem value="4">4 voces (sesión grupal)</SelectItem>
+                        <SelectItem value="32">5+ voces (sesión grupal)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Esto ayuda a mejorar la precisión de la transcripción automática
+                    </p>
                   </div>
                 </div>
               </CardContent>
@@ -1389,6 +1438,7 @@ const PatientDetail = () => {
                     sessionDate={fecha}
                     sessionNumber={numeroSesion}
                     sessionType={sessionType}
+                    numSpeakers={numSpeakers}
                     onUploadStart={handleVideoUploadStart}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}

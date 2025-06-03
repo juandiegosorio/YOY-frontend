@@ -15,6 +15,7 @@ interface VideoUploadProps {
   sessionDate?: string;
   sessionNumber?: number;
   sessionType?: string;
+  numSpeakers?: number;
   disabled?: boolean;
 }
 
@@ -48,6 +49,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   sessionDate = '',
   sessionNumber,
   sessionType,
+  numSpeakers,
   disabled = false
 }, ref) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -306,6 +308,10 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
       
       if (sessionDate) {
         formData.append('session_date', sessionDate);
+      }
+
+      if (numSpeakers !== undefined) {
+        formData.append('num_voces', numSpeakers.toString());
       }
 
       // Simulate transcription progress
