@@ -1,5 +1,30 @@
-import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { 
   ArrowLeft, 
   Calendar, 
@@ -16,38 +41,20 @@ import {
   Trash2,
   BookOpen,
   ExternalLink,
-  Video
-} from "lucide-react";
-import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { toast } from "sonner";
+  Video,
+  MapPin,
+  Dumbbell,
+  Download,
+  Play
+} from 'lucide-react';
+import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
+import { toast } from 'sonner';
 import { PatientFrontend } from '@/types/patient';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { format } from "date-fns";
-import { useAuth } from "@/hooks/useAuth";
-import VideoUpload, { VideoUploadRef } from "@/components/VideoUpload";
+import { format } from 'date-fns';
+import { useAuth } from '@/hooks/useAuth';
+import VideoUpload, { VideoUploadRef } from '@/components/VideoUpload';
+import ExerciseFileUpload from '@/components/ExerciseFileUpload';
+import FilePreview from '@/components/FilePreview';
 
 interface Session {
   id: number;
@@ -161,6 +168,8 @@ const PatientDetail = () => {
     descripcion: "",
     categoria: "",
     archivo_url: "",
+    archivo_id: "",
+    archivo_nombre: "",
   });
 
   // Module detail state
@@ -635,7 +644,7 @@ const PatientDetail = () => {
 
       toast.success("Ejercicio creado y asignado exitosamente");
       setIsCreateExerciseOpen(false);
-      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "" });
+      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
 
       // Refresh exercises
       try {
@@ -892,6 +901,16 @@ const PatientDetail = () => {
 
   const handleSessionClick = (session: Session) => {
     setSelectedSession(session);
+  };
+
+  // Handle file upload completion for exercises
+  const handleExerciseFileUploadComplete = (fileUrl: string, fileId: string, fileName: string) => {
+    setNewExercise(prev => ({
+      ...prev,
+      archivo_url: fileUrl,
+      archivo_id: fileId,
+      archivo_nombre: fileName
+    }));
   };
 
   if (loading) {
@@ -1162,17 +1181,12 @@ const PatientDetail = () => {
                             <Video className="w-4 h-4 mr-2" />
                             Video de la Sesión
                           </h4>
-                          <div className="bg-gray-50 p-3 rounded-lg">
-                            <a 
-                              href={selectedSession.video_url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-800 flex items-center"
-                            >
-                              <ExternalLink className="w-4 h-4 mr-2" />
-                              Ver Video
-                            </a>
-                          </div>
+                          <FilePreview
+                            url={selectedSession.video_url}
+                            title="Video de la Sesión"
+                            compact={true}
+                            showTitle={false}
+                          />
                         </div>
                       )}
 
@@ -1772,14 +1786,12 @@ const PatientDetail = () => {
             {selectedExerciseDetail?.archivo_url && (
               <div>
                 <h3 className="text-sm font-semibold mb-2">Archivo adjunto</h3>
-                <a
-                  href={selectedExerciseDetail.archivo_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-blue-600 hover:underline"
-                >
-                  Ver archivo
-                </a>
+                <FilePreview
+                  url={selectedExerciseDetail.archivo_url}
+                  title="Archivo del Ejercicio"
+                  compact={true}
+                  showTitle={false}
+                />
               </div>
             )}
             <div>
@@ -1836,19 +1848,35 @@ const PatientDetail = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="new-archivo_url">URL del Archivo (opcional)</Label>
+                <Label htmlFor="new-archivo_url">Archivo del Ejercicio (opcional)</Label>
+                <ExerciseFileUpload
+                  onUploadComplete={handleExerciseFileUploadComplete}
+                  disabled={false}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-archivo_id">ID del Archivo (opcional)</Label>
                 <Input
-                  id="new-archivo_url"
-                  value={newExercise.archivo_url}
-                  onChange={(e) => setNewExercise({ ...newExercise, archivo_url: e.target.value })}
-                  placeholder="https://..."
+                  id="new-archivo_id"
+                  value={newExercise.archivo_id}
+                  onChange={(e) => setNewExercise({ ...newExercise, archivo_id: e.target.value })}
+                  placeholder="ID del archivo en Google Drive..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-archivo_nombre">Nombre del Archivo (opcional)</Label>
+                <Input
+                  id="new-archivo_nombre"
+                  value={newExercise.archivo_nombre}
+                  onChange={(e) => setNewExercise({ ...newExercise, archivo_nombre: e.target.value })}
+                  placeholder="Nombre del archivo..."
                 />
               </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => {
                 setIsCreateExerciseOpen(false);
-                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "" });
+                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
               }}>
                 Cancelar
               </Button>

@@ -55,6 +55,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PatientFrontend } from '@/types/patient';
+import ExerciseFileUpload from '@/components/ExerciseFileUpload';
+import FilePreview from '@/components/FilePreview';
 
 interface Exercise {
   id: number;
@@ -118,6 +120,8 @@ const BancoEjercicios = () => {
     descripcion: "",
     categoria: "",
     archivo_url: "",
+    archivo_id: "",
+    archivo_nombre: "",
   });
 
   // State for modules
@@ -328,7 +332,7 @@ const BancoEjercicios = () => {
       }
 
       setIsAddExerciseOpen(false);
-      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "" });
+      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
       setSelectedPatients([]);
 
       toast({
@@ -749,6 +753,18 @@ const BancoEjercicios = () => {
     }
   };
 
+  // Handle file upload completion
+  const handleFileUploadComplete = (fileUrl: string, fileId: string, fileName: string) => {
+    setNewExercise({
+      titulo: selectedExercise?.titulo || "",
+      descripcion: selectedExercise?.descripcion || "",
+      categoria: selectedExercise?.categoria || "",
+      archivo_url: fileUrl,
+      archivo_id: fileId,
+      archivo_nombre: fileName
+    });
+  };
+
   // Filter functions
   const filteredExercises = (exercises || []).filter(exercise =>
     exercise.titulo.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -789,6 +805,8 @@ const BancoEjercicios = () => {
                     descripcion: exercise.descripcion || "",
                     categoria: exercise.categoria || "",
                     archivo_url: exercise.archivo_url || "",
+                    archivo_id: "",
+                    archivo_nombre: "",
                   });
                   // Pre-populate selected patients for this exercise
                   const assignedPatients = exercisePatientAssignments
@@ -809,6 +827,8 @@ const BancoEjercicios = () => {
                     descripcion: exercise.descripcion || "",
                     categoria: exercise.categoria || "",
                     archivo_url: exercise.archivo_url || "",
+                    archivo_id: "",
+                    archivo_nombre: "",
                   });
                   // Pre-populate selected patients for this exercise
                   const assignedPatients = exercisePatientAssignments
@@ -840,14 +860,11 @@ const BancoEjercicios = () => {
           <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
         )}
         {exercise.archivo_url && (
-          <a
-            href={exercise.archivo_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-therapy-green hover:underline"
-          >
-            Ver archivo adjunto
-          </a>
+          <FilePreview 
+            url={exercise.archivo_url} 
+            compact={true}
+            showTitle={false}
+          />
         )}
       </CardContent>
     </Card>
@@ -1018,14 +1035,12 @@ const BancoEjercicios = () => {
             {selectedExercise?.archivo_url && (
                     <div>
                 <h3 className="text-sm font-semibold mb-2">Archivo adjunto</h3>
-                <a
-                  href={selectedExercise.archivo_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-therapy-green hover:underline"
-                >
-                  Ver archivo
-                </a>
+                <FilePreview 
+                  url={selectedExercise.archivo_url} 
+                  title="Archivo del Ejercicio"
+                  compact={true}
+                  showTitle={false}
+                />
                     </div>
             )}
             <div>
@@ -1260,11 +1275,10 @@ const BancoEjercicios = () => {
                 </Select>
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="archivo_url">URL del Archivo</Label>
-                <Input
-                  id="archivo_url"
-                  value={newExercise.archivo_url}
-                  onChange={(e) => setNewExercise({ ...newExercise, archivo_url: e.target.value })}
+                <Label htmlFor="archivo_url">Archivo del Ejercicio</Label>
+                <ExerciseFileUpload
+                  onUploadComplete={handleFileUploadComplete}
+                  disabled={false}
                 />
                 </div>
                 <div className="space-y-2">
@@ -1367,11 +1381,10 @@ const BancoEjercicios = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-archivo_url">URL del Archivo</Label>
-                <Input
-                  id="edit-archivo_url"
-                  value={newExercise.archivo_url}
-                  onChange={(e) => setNewExercise({ ...newExercise, archivo_url: e.target.value })}
+                <Label htmlFor="edit-archivo_url">Archivo del Ejercicio</Label>
+                <ExerciseFileUpload
+                  onUploadComplete={handleFileUploadComplete}
+                  disabled={false}
                 />
               </div>
               <div className="space-y-2">
