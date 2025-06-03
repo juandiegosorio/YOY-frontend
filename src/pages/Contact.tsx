@@ -37,7 +37,7 @@ const Contact = () => {
   return (
     <div className="flex flex-col min-h-screen">
       <Navigation />
-      <main className="flex-grow container mx-auto px-4 py-12">
+      <main className="flex-grow container mx-auto px-4 py-12 pt-28">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-3xl font-bold mb-8 text-therapy-navy text-center">Contáctanos</h1>
           

@@ -37,7 +37,7 @@ const Features = () => {
   return (
     <div className="flex flex-col min-h-screen">
       <Navigation />
-      <main className="flex-grow">
+      <main className="flex-grow pt-16">
         <div className="bg-therapy-cream-pink py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto text-center">
