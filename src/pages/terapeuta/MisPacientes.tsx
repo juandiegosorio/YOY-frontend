@@ -56,23 +56,21 @@ const MisPacientes = () => {
     estado_civil: string | null;
     profesion_ocupacion: string | null;
     nivel_escolaridad: string | null;
+    propuesta_terapia: string | null;
     ha_hecho_terapia: boolean | null;
     ha_hecho_psicodelicos: boolean | null;
     ha_hecho_constelaciones: boolean | null;
-    propuesta_terapia: string | null;
-    // tipo_servicio removed - will be derived from sessions
   }>({
-    nombre: "",
-    apellido: "",
+    nombre: '',
+    apellido: '',
     edad: null,
     estado_civil: null,
     profesion_ocupacion: null,
     nivel_escolaridad: null,
+    propuesta_terapia: null,
     ha_hecho_terapia: null,
     ha_hecho_psicodelicos: null,
     ha_hecho_constelaciones: null,
-    propuesta_terapia: null,
-    // tipo_servicio: "psicoterapia", // Removed - no longer needed at creation
   });
   const [loading, setLoading] = useState(true);
 
@@ -158,6 +156,16 @@ const MisPacientes = () => {
     patient.apellido.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Helper function to allow only letters, spaces, and accented characters
+  const handleLettersOnlyChange = (value: string, fieldName: string) => {
+    // Regex to allow only letters (including accented characters), spaces, apostrophes, and hyphens
+    const lettersOnlyRegex = /^[a-zA-ZÀ-ÿ\u00f1\u00d1\s''-]*$/;
+    
+    if (lettersOnlyRegex.test(value)) {
+      setNewPatient({ ...newPatient, [fieldName]: value || null });
+    }
+  };
+
   const handleAddPatient = async () => {
     console.log('[MisPacientes] handleAddPatient called. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading, 'newPatient:', newPatient);
 
@@ -234,17 +242,16 @@ const MisPacientes = () => {
       
       // Reset the form
       setNewPatient({
-        nombre: "",
-        apellido: "",
+        nombre: '',
+        apellido: '',
         edad: null,
         estado_civil: null,
         profesion_ocupacion: null,
         nivel_escolaridad: null,
+        propuesta_terapia: null,
         ha_hecho_terapia: null,
         ha_hecho_psicodelicos: null,
         ha_hecho_constelaciones: null,
-        propuesta_terapia: null,
-        // tipo_servicio: "psicoterapia", // Removed - no longer needed at creation
       });
       
       toast.success("Paciente creado con éxito", {
@@ -449,7 +456,7 @@ const MisPacientes = () => {
                  <Input
                    id="nombre"
                    value={newPatient.nombre}
-                   onChange={(e) => setNewPatient({ ...newPatient, nombre: e.target.value })}
+                   onChange={(e) => handleLettersOnlyChange(e.target.value, 'nombre')}
                    placeholder="Nombre del paciente"
                    required 
                  />
@@ -459,7 +466,7 @@ const MisPacientes = () => {
                  <Input
                    id="apellido"
                    value={newPatient.apellido}
-                   onChange={(e) => setNewPatient({ ...newPatient, apellido: e.target.value })}
+                   onChange={(e) => handleLettersOnlyChange(e.target.value, 'apellido')}
                    placeholder="Apellido del paciente"
                    required
                  />
@@ -480,7 +487,7 @@ const MisPacientes = () => {
                  <Input
                    id="estado_civil"
                    value={newPatient.estado_civil || ''}
-                   onChange={(e) => setNewPatient({ ...newPatient, estado_civil: e.target.value || null })}
+                   onChange={(e) => handleLettersOnlyChange(e.target.value, 'estado_civil')}
                    placeholder="Ej: Soltero/a, Casado/a"
                  />
                </div>
@@ -489,7 +496,7 @@ const MisPacientes = () => {
                  <Input
                    id="profesion_ocupacion"
                    value={newPatient.profesion_ocupacion || ''}
-                   onChange={(e) => setNewPatient({ ...newPatient, profesion_ocupacion: e.target.value || null })}
+                   onChange={(e) => handleLettersOnlyChange(e.target.value, 'profesion_ocupacion')}
                    placeholder="Ej: Ingeniero, Estudiante"
                  />
                </div>
@@ -498,7 +505,7 @@ const MisPacientes = () => {
                  <Input
                    id="nivel_escolaridad"
                    value={newPatient.nivel_escolaridad || ''}
-                   onChange={(e) => setNewPatient({ ...newPatient, nivel_escolaridad: e.target.value || null })}
+                   onChange={(e) => handleLettersOnlyChange(e.target.value, 'nivel_escolaridad')}
                    placeholder="Ej: Bachiller, Universitario"
                  />
                </div>

@@ -1577,7 +1577,7 @@ const PatientDetail = () => {
                             onClick={async (e) => {
                               e.stopPropagation();
                               try {
-                                await apiDelete(`/paciente-ejercicios/${patient.id}/${exercise.id}`);
+                                await apiDelete(`/paciente-ejercicios/paciente/${patient.id}/ejercicio/${exercise.id}`);
                                 
                                 // Remove from local state
                                 setExercises(exercises.filter(ex => ex.id !== exercise.id));
