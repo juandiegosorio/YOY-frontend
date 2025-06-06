@@ -83,13 +83,13 @@ interface ModuleExercise {
 }
 
 interface PacienteEjercicio {
-  paciente_id: number;
+  paciente_id: string;
   ejercicio_id: number;
   asignado_en: string;
 }
 
 interface PacienteModulo {
-  paciente_id: number;
+  paciente_id: string;
   modulo_id: number;
   asignado_en: string;
 }
@@ -141,7 +141,7 @@ const BancoEjercicios = () => {
 
   // State for patients and patient-exercise assignments
   const [patients, setPatients] = useState<PatientFrontend[]>([]);
-  const [selectedPatients, setSelectedPatients] = useState<number[]>([]);
+  const [selectedPatients, setSelectedPatients] = useState<string[]>([]);
   const [exercisePatientAssignments, setExercisePatientAssignments] = useState<PacienteEjercicio[]>([]);
   const [modulePatientAssignments, setModulePatientAssignments] = useState<PacienteModulo[]>([]);
 
@@ -357,7 +357,8 @@ const BancoEjercicios = () => {
       setExercises(exercises.map(ex => ex.id === selectedExercise.id ? updatedExercise : ex));
 
       // Update patient assignments
-      const currentAssignments = exercisePatientAssignments.filter(assignment => assignment.ejercicio_id === selectedExercise.id);
+      // Fetch the latest assignments from the server
+      const currentAssignments = (await apiGet(`/paciente-ejercicios/ejercicio/${selectedExercise.id}`)) as PacienteEjercicio[];
       const currentPatientIds = currentAssignments.map(assignment => assignment.paciente_id);
 
       // Patients to add (in selectedPatients but not in currentPatientIds)
@@ -387,7 +388,7 @@ const BancoEjercicios = () => {
       // Remove patient assignments
       if (patientsToRemove.length > 0) {
         const removeAssignmentPromises = patientsToRemove.map(patientId =>
-          apiDelete(`/paciente-ejercicios/${patientId}/${selectedExercise.id}`)
+          apiDelete(`/paciente-ejercicios/paciente/${patientId}/ejercicio/${selectedExercise.id}`)
         );
         await Promise.all(removeAssignmentPromises);
 
@@ -1049,7 +1050,7 @@ const BancoEjercicios = () => {
                 {exercisePatientAssignments
                   .filter(assignment => assignment.ejercicio_id === selectedExercise?.id)
                   .map(assignment => {
-                    const patient = patients.find(p => parseInt(p.id) === assignment.paciente_id);
+                    const patient = patients.find(p => p.id === assignment.paciente_id);
                     return patient ? (
                       <div key={assignment.paciente_id} className="flex items-center justify-between p-2 border rounded">
                         <div>
@@ -1138,7 +1139,7 @@ const BancoEjercicios = () => {
                 {modulePatientAssignments
                   .filter(assignment => assignment.modulo_id === selectedModule?.id)
                   .map(assignment => {
-                    const patient = patients.find(p => parseInt(p.id) === assignment.paciente_id);
+                    const patient = patients.find(p => p.id === assignment.paciente_id);
                     return patient ? (
                       <div key={assignment.paciente_id} className="flex items-center justify-between p-2 border rounded">
                         <div>
@@ -1294,12 +1295,12 @@ const BancoEjercicios = () => {
                           <div key={patient.id} className="flex items-center space-x-2">
                             <Checkbox 
                               id={`patient-${patient.id}`}
-                              checked={selectedPatients.includes(parseInt(patient.id))}
+                              checked={selectedPatients.includes(patient.id)}
                               onCheckedChange={(checked) => {
                                 if (checked) {
-                                  setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                  setSelectedPatients([...selectedPatients, patient.id]);
                                 } else {
-                                  setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                  setSelectedPatients(selectedPatients.filter(id => id !== patient.id));
                                 }
                               }}
                             />
@@ -1400,12 +1401,12 @@ const BancoEjercicios = () => {
                         <div key={patient.id} className="flex items-center space-x-2">
                           <Checkbox 
                             id={`edit-patient-${patient.id}`}
-                            checked={selectedPatients.includes(parseInt(patient.id))}
+                            checked={selectedPatients.includes(patient.id)}
                             onCheckedChange={(checked) => {
                               if (checked) {
-                                setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                setSelectedPatients([...selectedPatients, patient.id]);
                               } else {
-                                setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                setSelectedPatients(selectedPatients.filter(id => id !== patient.id));
                               }
                             }}
                           />
@@ -1538,12 +1539,12 @@ const BancoEjercicios = () => {
                             <div key={patient.id} className="flex items-center space-x-2">
                               <Checkbox 
                                 id={`module-patient-${patient.id}`}
-                                checked={selectedPatients.includes(parseInt(patient.id))}
+                                checked={selectedPatients.includes(patient.id)}
                                 onCheckedChange={(checked) => {
                                   if (checked) {
-                                    setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                    setSelectedPatients([...selectedPatients, patient.id]);
                                   } else {
-                                    setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                    setSelectedPatients(selectedPatients.filter(id => id !== patient.id));
                                   }
                                 }}
                               />
@@ -1657,12 +1658,12 @@ const BancoEjercicios = () => {
                         <div key={patient.id} className="flex items-center space-x-2">
                           <Checkbox 
                             id={`edit-module-patient-${patient.id}`}
-                            checked={selectedPatients.includes(parseInt(patient.id))}
+                            checked={selectedPatients.includes(patient.id)}
                             onCheckedChange={(checked) => {
                               if (checked) {
-                                setSelectedPatients([...selectedPatients, parseInt(patient.id)]);
+                                setSelectedPatients([...selectedPatients, patient.id]);
                               } else {
-                                setSelectedPatients(selectedPatients.filter(id => id !== parseInt(patient.id)));
+                                setSelectedPatients(selectedPatients.filter(id => id !== patient.id));
                               }
                             }}
                           />

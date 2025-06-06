@@ -1,5 +1,5 @@
 export interface Patient {
-  id: number;
+  id: string;
   nombre: string;
   apellido: string;
   edad: number | null;

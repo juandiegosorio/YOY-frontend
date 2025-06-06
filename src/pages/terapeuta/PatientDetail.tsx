@@ -55,6 +55,7 @@ import { useAuth } from '@/hooks/useAuth';
 import VideoUpload, { VideoUploadRef } from '@/components/VideoUpload';
 import ExerciseFileUpload from '@/components/ExerciseFileUpload';
 import FilePreview from '@/components/FilePreview';
+import AIChat from '@/components/AIChat';
 
 interface Session {
   id: number;
@@ -79,13 +80,13 @@ interface Exercise {
   descripcion?: string;
   categoria?: string;
   asignado_en: string;
-  paciente_id?: number;
+  paciente_id?: string; // Changed from number
   archivo_url?: string;
   terapeuta_id?: string;
 }
 
 interface PacienteEjercicio {
-  paciente_id: number;
+  paciente_id: string; // Changed from number
   ejercicio_id: number;
   asignado_en: string;
 }
@@ -96,12 +97,12 @@ interface Module {
   descripcion?: string;
   fecha_creacion: string;
   asignado_en?: string;
-  paciente_id?: number;
+  paciente_id?: string; // Changed from number
   terapeuta_id?: string;
 }
 
 interface PacienteModulo {
-  paciente_id: number;
+  paciente_id: string; // Changed from number
   modulo_id: number;
   asignado_en: string;
 }
@@ -116,7 +117,7 @@ interface ModuleExercise {
 type SessionType = "psicoterapia" | "psicodelica";
 
 interface BaseSessionData {
-  paciente_id: number;
+  paciente_id: string; // Changed from number
   terapeuta_id: string;
   fecha: string; // ISO string format for backend
   numero_sesion: number;
@@ -492,7 +493,7 @@ const PatientDetail = () => {
       }
 
       const sessionData = {
-        paciente_id: parseInt(patient.id),
+        paciente_id: patient.id,
         terapeuta_id: user?.id || patient.terapeuta_id, // Use authenticated user ID or patient's assigned therapist
         fecha: formatDateForAPI(fecha), // Convert date to full datetime format
         numero_sesion: numeroSesion,
@@ -584,7 +585,7 @@ const PatientDetail = () => {
 
     try {
       await apiPost('/paciente-ejercicios/', {
-        paciente_id: parseInt(patient.id),
+        paciente_id: patient.id,
         ejercicio_id: parseInt(selectedExercise)
       });
 
@@ -638,7 +639,7 @@ const PatientDetail = () => {
       
       // Automatically assign to current patient
       await apiPost('/paciente-ejercicios/', {
-        paciente_id: parseInt(patient.id),
+        paciente_id: patient.id,
         ejercicio_id: createdExercise.id,
       });
 
@@ -685,7 +686,7 @@ const PatientDetail = () => {
 
     try {
       await apiPost('/paciente-modulos/', {
-        paciente_id: parseInt(patient.id),
+        paciente_id: patient.id,
         modulo_id: parseInt(selectedModule)
       });
 
@@ -747,7 +748,7 @@ const PatientDetail = () => {
       
       // Automatically assign to current patient
       await apiPost('/paciente-modulos/', {
-        paciente_id: parseInt(patient.id),
+        paciente_id: patient.id,
         modulo_id: createdModule.id,
       });
 
@@ -1747,19 +1748,14 @@ const PatientDetail = () => {
 
         {/* AI Chat Tab */}
         <TabsContent value="ai-chat" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <MessageSquare className="w-5 h-5 mr-2" />
-                AI Chat para {patient.nombre} {patient.apellido}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8 text-gray-500">
-                Funcionalidad de AI Chat - Por implementar
-              </div>
-            </CardContent>
-          </Card>
+          <div className="h-[600px]">
+            <AIChat 
+              title={`AI Chat para ${patient.nombre} ${patient.apellido}`}
+              placeholder={`Pregunta sobre ${patient.nombre} - análisis, progreso, recomendaciones...`}
+              patientId={id}
+              className="h-full"
+            />
+          </div>
         </TabsContent>
       </Tabs>
 
@@ -1811,7 +1807,7 @@ const PatientDetail = () => {
 
       {/* Create Exercise Dialog */}
       <Dialog open={isCreateExerciseOpen} onOpenChange={setIsCreateExerciseOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Crear Nuevo Ejercicio para {patient?.nombre} {patient?.apellido}</DialogTitle>
             <DialogDescription>
