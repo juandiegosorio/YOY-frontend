@@ -19,6 +19,7 @@ interface AIChatProps {
   title?: string;
   placeholder?: string;
   patientId?: string; // If provided, chat will be patient-specific
+  therapistId?: string; // If provided, chat will have therapist context
   initialMessage?: string;
   className?: string;
 }
@@ -27,6 +28,7 @@ const AIChat = ({
   title = "Consultar IA", 
   placeholder = "Escribe tu consulta aquí...",
   patientId,
+  therapistId,
   initialMessage,
   className = ""
 }: AIChatProps) => {
@@ -34,13 +36,15 @@ const AIChat = ({
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   
   // Initialize with welcome message
   useEffect(() => {
     const welcomeMessage = initialMessage || (patientId 
       ? "Hola, soy tu asistente de IA especializado en este paciente. Puedo ayudarte con análisis específicos, recomendaciones terapéuticas y seguimiento de su progreso."
-      : "Hola, soy tu asistente de JOY. ¿En qué puedo ayudarte hoy? Puedes consultarme sobre tus pacientes, técnicas terapéuticas o cualquier otra duda profesional."
+      : therapistId 
+        ? "Hola, soy tu asistente de JOY. Tengo acceso a toda la información de tus pacientes y sesiones. ¿En qué puedo ayudarte hoy?"
+        : "Hola, soy tu asistente de JOY. ¿En qué puedo ayudarte hoy? Puedes consultarme sobre tus pacientes, técnicas terapéuticas o cualquier otra duda profesional."
     );
     
     setMessages([{
@@ -49,11 +53,16 @@ const AIChat = ({
       role: 'assistant',
       timestamp: new Date(),
     }]);
-  }, [patientId, initialMessage]);
+  }, [patientId, therapistId, initialMessage]);
   
   // Scroll to bottom when messages change
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (scrollAreaRef.current) {
+      const scrollContainer = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (scrollContainer) {
+        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      }
+    }
   }, [messages]);
 
   const handleSendMessage = async () => {
@@ -130,12 +139,17 @@ const AIChat = ({
 
   return (
     <div className={`flex flex-col ${className}`}>
-      <Card className="flex-1 flex flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden">
         {title && (
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-3 flex-shrink-0">
             <CardTitle className="text-lg font-semibold text-therapy-navy flex items-center gap-2">
               <Bot className="h-5 w-5" />
               {title}
+              {therapistId && (
+                <span className="text-sm font-normal text-gray-500 ml-2">
+                  (Contexto completo del terapeuta)
+                </span>
+              )}
               {patientId && (
                 <span className="text-sm font-normal text-gray-500 ml-2">
                   (Consulta específica del paciente)
@@ -145,67 +159,68 @@ const AIChat = ({
           </CardHeader>
         )}
         
-        <ScrollArea className="flex-1 p-4">
-          <div className="space-y-4">
-            {messages.map((message) => (
-              <div 
-                key={message.id} 
-                className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div className={`flex max-w-[80%] ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                  <div className={`px-4 py-3 rounded-lg ${
-                    message.role === 'user' 
-                      ? 'bg-therapy-teal text-white ml-2' 
-                      : 'bg-gray-100 mr-2'
-                  }`}>
-                    <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-                    <p className={`text-xs mt-1 ${
+        <div className="h-[400px] relative border-b">
+          <ScrollArea ref={scrollAreaRef} className="h-full w-full p-4" type="auto">
+            <div className="space-y-4 pr-4">
+              {messages.map((message) => (
+                <div 
+                  key={message.id} 
+                  className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div className={`flex max-w-[80%] ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                    <div className={`px-4 py-3 rounded-lg ${
                       message.role === 'user' 
-                        ? 'text-white/70 text-right' 
-                        : 'text-gray-500'
+                        ? 'bg-therapy-teal text-white ml-2' 
+                        : 'bg-gray-100 mr-2'
                     }`}>
-                      {formatTime(message.timestamp)}
-                    </p>
+                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      <p className={`text-xs mt-1 ${
+                        message.role === 'user' 
+                          ? 'text-white/70 text-right' 
+                          : 'text-gray-500'
+                      }`}>
+                        {formatTime(message.timestamp)}
+                      </p>
+                    </div>
+                    
+                    <Avatar className="h-8 w-8 flex-shrink-0">
+                      {message.role === 'user' ? (
+                        <AvatarFallback className="bg-therapy-teal text-white text-xs">
+                          TR
+                        </AvatarFallback>
+                      ) : (
+                        <AvatarFallback className="bg-therapy-deep-purple text-white">
+                          <Bot className="h-4 w-4" />
+                        </AvatarFallback>
+                      )}
+                    </Avatar>
                   </div>
-                  
-                  <Avatar className="h-8 w-8">
-                    {message.role === 'user' ? (
-                      <AvatarFallback className="bg-therapy-teal text-white text-xs">
-                        TR
-                      </AvatarFallback>
-                    ) : (
+                </div>
+              ))}
+              
+              {isLoading && (
+                <div className="flex justify-start">
+                  <div className="flex flex-row">
+                    <Avatar className="h-8 w-8 flex-shrink-0">
                       <AvatarFallback className="bg-therapy-deep-purple text-white">
                         <Bot className="h-4 w-4" />
                       </AvatarFallback>
-                    )}
-                  </Avatar>
-                </div>
-              </div>
-            ))}
-            
-            {isLoading && (
-              <div className="flex justify-start">
-                <div className="flex flex-row">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-therapy-deep-purple text-white">
-                      <Bot className="h-4 w-4" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="bg-gray-100 rounded-lg p-3 ml-2">
-                    <div className="flex space-x-2">
-                      <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                      <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                      <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '600ms' }}></div>
+                    </Avatar>
+                    <div className="bg-gray-100 rounded-lg p-3 ml-2">
+                      <div className="flex space-x-2">
+                        <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                        <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                        <div className="h-2 w-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '600ms' }}></div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-        </ScrollArea>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
         
-        <CardContent className="p-4 border-t">
+        <CardContent className="p-4 border-t flex-shrink-0">
           <div className="flex gap-2">
             <Textarea
               placeholder={placeholder}
@@ -218,7 +233,7 @@ const AIChat = ({
             <Button 
               onClick={handleSendMessage} 
               disabled={!inputMessage.trim() || isLoading}
-              className="self-end"
+              className="self-end flex-shrink-0"
             >
               <Send className="h-4 w-4" />
             </Button>

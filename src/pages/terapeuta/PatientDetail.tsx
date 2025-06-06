@@ -72,6 +72,7 @@ interface Session {
   video_url?: string;
   transcripcion?: string;
   num_voces?: number; // Number of speakers in the video for transcription
+  analisis_ia?: string; // AI-generated session analysis
 }
 
 interface Exercise {
@@ -214,6 +215,10 @@ const PatientDetail = () => {
   const [selectedExercise, setSelectedExercise] = useState("");
   const [selectedModule, setSelectedModule] = useState("");
 
+  // AI Analysis state
+  const [isGeneratingAnalysis, setIsGeneratingAnalysis] = useState(false);
+  const [analysisPreview, setAnalysisPreview] = useState<string>("");
+
   // Video upload handlers
   const handleVideoUploadStart = () => {
     setIsVideoUploading(true);
@@ -288,6 +293,7 @@ const PatientDetail = () => {
     setTranscriptPreview("");
     setIsTranscriptLoading(false);
     setNumSpeakers(2); // Reset to default number of speakers
+    setAnalysisPreview(""); // Reset analysis preview
     
     // Reset video upload component
     if (videoUploadRef.current) {
@@ -500,6 +506,7 @@ const PatientDetail = () => {
         tipo_sesion: sessionType,
         video_url: videoUrl || undefined,
         transcripcion: transcriptPreview || undefined, // Include the transcript preview
+        analisis_ia: analysisPreview || undefined, // Include the AI analysis if generated
         ...(sessionType === "psicoterapia" ? {
           notas: notasPsicoterapia,
           temas_importantes: temasImportantes
@@ -914,6 +921,82 @@ const PatientDetail = () => {
     }));
   };
 
+  // Handle AI analysis generation
+  const handleGenerateAnalysis = async (sessionId: number) => {
+    if (!sessionId) return;
+    
+    setIsGeneratingAnalysis(true);
+    try {
+      const response = await apiPost(`/sesiones/${sessionId}/generar-analisis`, {}) as { analisis?: string };
+      
+      if (response.analisis) {
+        // Update the selected session with the new analysis
+        setSelectedSession(prev => prev ? { ...prev, analisis_ia: response.analisis } : null);
+        
+        // Update the sessions list
+        setSessions(prev => prev.map(session => 
+          session.id === sessionId 
+            ? { ...session, analisis_ia: response.analisis }
+            : session
+        ));
+        
+        toast.success("Análisis generado exitosamente", {
+          description: "El análisis de IA ha sido generado y guardado.",
+          duration: 4000,
+        });
+      }
+    } catch (error) {
+      console.error("Error generating analysis:", error);
+      toast.error("Error al generar el análisis", {
+        description: "Por favor intenta de nuevo.",
+        duration: 4000,
+      });
+    } finally {
+      setIsGeneratingAnalysis(false);
+    }
+  };
+
+  // Handle AI analysis generation from transcript preview (for new sessions)
+  const handleGenerateAnalysisPreview = async () => {
+    if (!transcriptPreview) return;
+    
+    setIsGeneratingAnalysis(true);
+    try {
+      // Create a temporary session data object for analysis
+      const sessionData = {
+        tipo_sesion: sessionType,
+        numero_sesion: numeroSesion,
+        fecha: fecha,
+        transcripcion: transcriptPreview,
+        notas: sessionType === "psicoterapia" ? notasPsicoterapia : undefined,
+        temas_importantes: sessionType === "psicoterapia" ? temasImportantes : undefined,
+        intencion: sessionType === "psicodelica" ? intencion : undefined,
+        tipo_medicina: sessionType === "psicodelica" ? tipoMedicina : undefined,
+        cantidad: sessionType === "psicodelica" ? cantidad : undefined,
+        observaciones: sessionType === "psicodelica" ? observaciones : undefined,
+      };
+
+      // Use the LangGraph agent to generate analysis
+      const response = await apiPost('/ai-agent/analyze-session', sessionData) as { analysis?: string };
+      
+      if (response.analysis) {
+        setAnalysisPreview(response.analysis);
+        toast.success("Análisis generado exitosamente", {
+          description: "Revisa el análisis antes de guardar la sesión.",
+          duration: 4000,
+        });
+      }
+    } catch (error) {
+      console.error("Error generating analysis preview:", error);
+      toast.error("Error al generar el análisis", {
+        description: "Por favor intenta de nuevo.",
+        duration: 4000,
+      });
+    } finally {
+      setIsGeneratingAnalysis(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="container mx-auto py-8">
@@ -1239,6 +1322,54 @@ const PatientDetail = () => {
                         </div>
                       )}
 
+                      {/* AI Analysis Section */}
+                      {selectedSession.transcripcion && (
+                        <div>
+                          <h4 className="font-semibold mb-2 flex items-center">
+                            <Brain className="w-4 h-4 mr-2" />
+                            Análisis de IA
+                          </h4>
+                          {selectedSession.analisis_ia ? (
+                            <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg">
+                              <div className="prose prose-sm max-w-none">
+                                <div 
+                                  className="text-sm leading-relaxed whitespace-pre-wrap"
+                                  dangerouslySetInnerHTML={{ 
+                                    __html: selectedSession.analisis_ia.replace(/\n/g, '<br/>') 
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
+                              <div className="flex items-center justify-between">
+                                <p className="text-sm text-gray-600 mb-0">
+                                  Genera un análisis profesional de esta sesión utilizando IA
+                                </p>
+                                <Button
+                                  onClick={() => handleGenerateAnalysis(selectedSession.id)}
+                                  disabled={isGeneratingAnalysis}
+                                  size="sm"
+                                  className="ml-4"
+                                >
+                                  {isGeneratingAnalysis ? (
+                                    <>
+                                      <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                                      Generando...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Brain className="w-3 h-3 mr-2" />
+                                      Generar Análisis
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {/* Session Timestamps */}
                       <div className="pt-4 border-t">
                         <div className="text-xs text-gray-500 space-y-1">
@@ -1492,6 +1623,59 @@ const PatientDetail = () => {
                       <div className="text-xs text-gray-600">
                         Esta transcripción se guardará automáticamente con la sesión.
                       </div>
+                    </div>
+                  )}
+
+                  {/* AI Analysis Section */}
+                  {transcriptPreview && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-semibold flex items-center">
+                          <Brain className="w-4 h-4 mr-2" />
+                          Análisis de IA
+                        </Label>
+                        {!analysisPreview && (
+                          <Button
+                            onClick={handleGenerateAnalysisPreview}
+                            disabled={isGeneratingAnalysis || sessionFormLoading}
+                            size="sm"
+                            variant="outline"
+                          >
+                            {isGeneratingAnalysis ? (
+                              <>
+                                <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                                Generando...
+                              </>
+                            ) : (
+                              <>
+                                <Brain className="w-3 h-3 mr-2" />
+                                Generar Análisis
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                      
+                      {analysisPreview ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            value={analysisPreview}
+                            onChange={(e) => setAnalysisPreview(e.target.value)}
+                            placeholder="Análisis de IA de la sesión..."
+                            className="min-h-[150px]"
+                            disabled={sessionFormLoading}
+                          />
+                          <div className="text-xs text-gray-600">
+                            Este análisis se guardará automáticamente con la sesión.
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
+                          <p className="text-sm text-gray-600">
+                            Genera un análisis profesional de esta sesión utilizando IA basado en la transcripción y los datos de la sesión.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1748,14 +1932,12 @@ const PatientDetail = () => {
 
         {/* AI Chat Tab */}
         <TabsContent value="ai-chat" className="mt-6">
-          <div className="h-[600px]">
-            <AIChat 
-              title={`AI Chat para ${patient.nombre} ${patient.apellido}`}
-              placeholder={`Pregunta sobre ${patient.nombre} - análisis, progreso, recomendaciones...`}
-              patientId={id}
-              className="h-full"
-            />
-          </div>
+          <AIChat 
+            title={`AI Chat para ${patient.nombre} ${patient.apellido}`}
+            placeholder={`Pregunta sobre ${patient.nombre} - análisis, progreso, recomendaciones...`}
+            patientId={id}
+            className="w-full"
+          />
         </TabsContent>
       </Tabs>
 

@@ -32,7 +32,7 @@ export default function ChatIA() {
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold mb-6">Chat con Asistente IA</h1>
-      <Card className="h-[calc(100vh-250px)] flex flex-col">
+      <Card className="w-full flex flex-col">
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-4">
             {messages.map((message, index) => (
