@@ -26,7 +26,7 @@ export default function LoginPage() {
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
-        const response = await fetch(`${API_URL}/api/auth/google`, {
+        const response = await fetch(`${API_URL}/api/auth/google-login`, {
           method: 'POST',
           headers: createAuthFetchHeaders(),
           body: JSON.stringify({
@@ -37,6 +37,14 @@ export default function LoginPage() {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({ detail: 'Google login failed' }));
+          
+          // Handle user not found case
+          if (response.status === 404 && errorData.detail?.includes('User not found')) {
+            toast.error('Usuario no encontrado. Por favor regístrate primero.');
+            navigate('/register');
+            return;
+          }
+          
           throw new Error(errorData.detail);
         }
 
