@@ -45,11 +45,13 @@ import {
   MapPin,
   Dumbbell,
   Download,
-  Play
+  Play,
+  Settings
 } from 'lucide-react';
 import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
 import { toast } from 'sonner';
 import { PatientFrontend } from '@/types/patient';
+import { Session, SessionCreate, TipoSesion, SessionTypeOption } from '@/types/session';
 import { format } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import VideoUpload, { VideoUploadRef } from '@/components/VideoUpload';
@@ -57,23 +59,7 @@ import ExerciseFileUpload from '@/components/ExerciseFileUpload';
 import FilePreview from '@/components/FilePreview';
 import AIChat from '@/components/AIChat';
 
-interface Session {
-  id: number;
-  tipo_sesion: "psicoterapia" | "psicodelica";
-  fecha: string;
-  numero_sesion: number;
-  created_at: string;
-  notas?: string;
-  temas_importantes?: string;
-  intencion?: string;
-  tipo_medicina?: string;
-  cantidad?: number;
-  observaciones?: string;
-  video_url?: string;
-  transcripcion?: string;
-  num_voces?: number; // Number of speakers in the video for transcription
-  analisis_ia?: string; // AI-generated session analysis
-}
+
 
 interface Exercise {
   id: number;
@@ -114,33 +100,8 @@ interface ModuleExercise {
   orden: number | null;
 }
 
-// Add type for session type
-type SessionType = "psicoterapia" | "psicodelica";
-
-interface BaseSessionData {
-  paciente_id: string; // Changed from number
-  terapeuta_id: string;
-  fecha: string; // ISO string format for backend
-  numero_sesion: number;
-  tipo_sesion: "psicoterapia" | "psicodelica";
-  video_url?: string;
-  transcripcion?: string;
-  num_voces?: number; // Number of speakers in the video for transcription
-}
-
-interface PsicoterapiaSessionData extends BaseSessionData {
-  notas: string;
-  temas_importantes: string;
-}
-
-interface PsicodelicaSessionData extends BaseSessionData {
-  intencion: string;
-  tipo_medicina: string;
-  cantidad: number;
-  observaciones: string;
-}
-
-type SessionData = PsicoterapiaSessionData | PsicodelicaSessionData;
+// Legacy session type for backward compatibility
+type SessionType = "psicoterapia" | "psicodelica" | string;
 
 const PatientDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -160,6 +121,11 @@ const PatientDetail = () => {
   const [availableExercises, setAvailableExercises] = useState<Exercise[]>([]);
   const [availableModules, setAvailableModules] = useState<Module[]>([]);
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  
+  // Session type management
+  const [customSessionTypes, setCustomSessionTypes] = useState<TipoSesion[]>([]);
+  const [selectedSessionType, setSelectedSessionType] = useState<TipoSesion | null>(null);
+  const [dynamicFieldsData, setDynamicFieldsData] = useState<Record<string, any>>({});
 
   // Exercise detail state
   const [selectedExerciseDetail, setSelectedExerciseDetail] = useState<Exercise | null>(null);
@@ -193,14 +159,10 @@ const PatientDetail = () => {
   const [fecha, setFecha] = useState(format(new Date(), "yyyy-MM-dd"));
   const [numeroSesion, setNumeroSesion] = useState<number>(1);
 
-  // Psicoterapia specific fields
-  const [notasPsicoterapia, setNotasPsicoterapia] = useState("");
+  // General session fields
+  const [notas, setNotas] = useState("");
   const [temasImportantes, setTemasImportantes] = useState("");
-  
-  // Psicodelica specific fields
   const [intencion, setIntencion] = useState("");
-  const [tipoMedicina, setTipoMedicina] = useState("");
-  const [cantidad, setCantidad] = useState<number | null>(null);
   const [observaciones, setObservaciones] = useState("");
   
   // Video upload state
@@ -219,7 +181,18 @@ const PatientDetail = () => {
   const [isGeneratingAnalysis, setIsGeneratingAnalysis] = useState(false);
   const [analysisPreview, setAnalysisPreview] = useState<string>("");
 
-  // Video upload handlers
+  // Helper function to get session type information for display
+  const getSessionTypeInfo = (session: Session) => {
+    // Find the session type data from our available types
+    const sessionTypeData = customSessionTypes.find(type => type.id === session.tipo_sesion_id);
+    
+    return {
+      name: sessionTypeData?.nombre || 'Tipo desconocido',
+      icon: ['psicoterapia'].includes(sessionTypeData?.nombre.toLowerCase() || '') ? 'brain' : 'leaf',
+      isLegacy: ['psicoterapia', 'psicodelica'].includes(sessionTypeData?.nombre.toLowerCase() || '')
+    };
+  };
+
   const handleVideoUploadStart = () => {
     setIsVideoUploading(true);
   };
@@ -277,15 +250,15 @@ const PatientDetail = () => {
     setFecha(format(new Date(), "yyyy-MM-dd"));
     setSessionType("psicoterapia");
     
-    // Reset psicoterapia fields
-    setNotasPsicoterapia("");
+    // Reset basic session fields
+    setNotas("");
     setTemasImportantes("");
-    
-    // Reset psicodelica fields
     setIntencion("");
-    setTipoMedicina("");
-    setCantidad(null);
     setObservaciones("");
+    
+    // Reset dynamic session type fields
+    setSelectedSessionType(null);
+    setDynamicFieldsData({});
     
     // Reset video upload
     setVideoUrl("");
@@ -414,7 +387,12 @@ const PatientDetail = () => {
       }
     };
 
-    fetchPatientData();
+    const fetchData = async () => {
+      await fetchPatientData();
+      await fetchCustomSessionTypes();
+    };
+
+    fetchData();
   }, [id]);
 
   const fetchAvailableExercises = async () => {
@@ -484,39 +462,82 @@ const PatientDetail = () => {
     console.log("✅ Loading state set to true");
 
     try {
-      // Validation for psicoterapia
-      if (sessionType === "psicoterapia" && (!notasPsicoterapia.trim() || !temasImportantes.trim())) {
+      // Determine which session type is being used
+      let sessionTypeId: string | null = null;
+      let sessionTypeName: string = "";
+      let sessionTypeData: TipoSesion | null = null;
+
+      if (selectedSessionType) {
+        // Custom session type selected
+        sessionTypeId = selectedSessionType.id;
+        sessionTypeName = selectedSessionType.nombre;
+        sessionTypeData = selectedSessionType;
+      } else {
+        // Legacy session type - find it from the available session types
+        const availableTypes = getAvailableSessionTypes();
+        const legacyType = availableTypes.find(type => 
+          type.tipoSesion?.nombre.toLowerCase() === sessionType.toLowerCase()
+        );
+        
+        if (legacyType && legacyType.tipoSesion) {
+          sessionTypeId = legacyType.value;
+          sessionTypeName = legacyType.label;
+          sessionTypeData = legacyType.tipoSesion;
+        }
+      }
+
+      if (!sessionTypeId) {
+        toast.error("Por favor, selecciona un tipo de sesión válido");
+        setSessionFormLoading(false);
+        return;
+      }
+
+      // Validation for legacy psicoterapia
+      if (sessionType === "psicoterapia" && (!notas.trim() || !temasImportantes.trim())) {
         toast.error("Por favor, completa todos los campos de psicoterapia");
         setSessionFormLoading(false);
         return;
       }
 
-      // Validation for psicodelica
-      if (sessionType === "psicodelica" && (!intencion.trim() || !tipoMedicina.trim() || cantidad === null || !observaciones.trim())) {
+      // Validation for legacy psicodelica
+      if (sessionType === "psicodelica" && (!intencion.trim() || !observaciones.trim())) {
         toast.error("Por favor, completa todos los campos de psicodélica");
         setSessionFormLoading(false);
         return;
       }
 
-      const sessionData = {
+      // Validation for custom session types
+      if (sessionTypeData && sessionTypeData.campos) {
+        for (const campo of sessionTypeData.campos) {
+          if (campo.requerido && !dynamicFieldsData[campo.nombre]) {
+            toast.error(`Por favor, completa el campo: ${campo.nombre}`);
+            setSessionFormLoading(false);
+            return;
+          }
+        }
+      }
+
+      const sessionData: SessionCreate = {
+        tipo_sesion_id: sessionTypeId,
         paciente_id: patient.id,
-        terapeuta_id: user?.id || patient.terapeuta_id, // Use authenticated user ID or patient's assigned therapist
-        fecha: formatDateForAPI(fecha), // Convert date to full datetime format
+        terapeuta_id: user?.id || patient.terapeuta_id || 'unknown',
+        fecha: formatDateForAPI(fecha),
         numero_sesion: numeroSesion,
-        tipo_sesion: sessionType,
         video_url: videoUrl || undefined,
-        transcripcion: transcriptPreview || undefined, // Include the transcript preview
-        analisis_ia: analysisPreview || undefined, // Include the AI analysis if generated
-        ...(sessionType === "psicoterapia" ? {
-          notas: notasPsicoterapia,
-          temas_importantes: temasImportantes
-        } : {
-          intencion,
-          tipo_medicina: tipoMedicina,
-          cantidad: cantidad || 0,
-          observaciones
-        }),
-        num_voces: numSpeakers, // Number of speakers in the video for transcription
+        transcripcion: transcriptPreview || undefined,
+        num_voces: numSpeakers,
+        analisis_ia: analysisPreview || undefined, // Include AI analysis if generated
+        
+        // Handle session data - custom fields for custom types, legacy fields for legacy types
+        ...(sessionTypeData && sessionTypeData.campos && sessionTypeData.campos.length > 0 ? {
+          campos_datos: dynamicFieldsData
+        } : {}),
+        
+        // Always include basic session information fields
+        notas,
+        temas_importantes: temasImportantes,
+        intencion,
+        observaciones
       };
 
       console.log("📋 Session data to send:", sessionData);
@@ -529,6 +550,7 @@ const PatientDetail = () => {
         return;
       }
 
+      // Use the single endpoint for all session types
       await apiPost('/sesiones/', sessionData);
 
       console.log("✅ Session saved successfully! About to show toast...");
@@ -539,17 +561,17 @@ const PatientDetail = () => {
       
       if (videoUrl && transcriptPreview) {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con transcripción.`,
+          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada con transcripción.`,
           duration: 4000,
         });
       } else if (videoUrl) {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada con video.`,
+          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada con video.`,
           duration: 4000,
         });
       } else {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionType} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
+          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
           duration: 4000,
         });
       }
@@ -898,13 +920,23 @@ const PatientDetail = () => {
     return <div className="flex flex-wrap gap-1">{badges}</div>;
   };
 
-  const getAvailableSessionTypes = () => {
-    // Since service types are now derived from sessions, 
-    // therapists can create any type of session for any patient
-    return [
-      { value: "psicoterapia", label: "Psicoterapia" },
-      { value: "psicodelica", label: "Psicodélica" }
-    ];
+  const fetchCustomSessionTypes = async () => {
+    try {
+      const response = await apiGet(`/tipos-sesion/?terapeuta_id=${user?.id}&activo=true`) as TipoSesion[];
+      setCustomSessionTypes(response);
+    } catch (error) {
+      console.error('Error fetching custom session types:', error);
+    }
+  };
+
+  const getAvailableSessionTypes = (): SessionTypeOption[] => {
+    // Now all session types come from the database, including legacy ones
+    return customSessionTypes.map(tipo => ({
+      value: tipo.id,
+      label: tipo.nombre,
+      isCustom: !['psicoterapia', 'psicodelica'].includes(tipo.nombre.toLowerCase()),
+      tipoSesion: tipo
+    }));
   };
 
   const handleSessionClick = (session: Session) => {
@@ -922,7 +954,7 @@ const PatientDetail = () => {
   };
 
   // Handle AI analysis generation
-  const handleGenerateAnalysis = async (sessionId: number) => {
+  const handleGenerateAnalysis = async (sessionId: string) => {
     if (!sessionId) return;
     
     setIsGeneratingAnalysis(true);
@@ -968,12 +1000,10 @@ const PatientDetail = () => {
         numero_sesion: numeroSesion,
         fecha: fecha,
         transcripcion: transcriptPreview,
-        notas: sessionType === "psicoterapia" ? notasPsicoterapia : undefined,
-        temas_importantes: sessionType === "psicoterapia" ? temasImportantes : undefined,
-        intencion: sessionType === "psicodelica" ? intencion : undefined,
-        tipo_medicina: sessionType === "psicodelica" ? tipoMedicina : undefined,
-        cantidad: sessionType === "psicodelica" ? cantidad : undefined,
-        observaciones: sessionType === "psicodelica" ? observaciones : undefined,
+        notas,
+        temas_importantes: temasImportantes,
+        intencion,
+        observaciones,
       };
 
       // Use the LangGraph agent to generate analysis
@@ -1118,7 +1148,7 @@ const PatientDetail = () => {
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-3">
-                            {session.tipo_sesion === "psicoterapia" ? (
+                            {getSessionTypeInfo(session).icon === 'brain' ? (
                               <Brain className="w-5 h-5 text-blue-600" />
                             ) : (
                               <Leaf className="w-5 h-5 text-green-600" />
@@ -1128,7 +1158,7 @@ const PatientDetail = () => {
                                 Sesión #{session.numero_sesion}
                               </div>
                               <div className="text-sm text-gray-500 capitalize">
-                                {session.tipo_sesion}
+                                {getSessionTypeInfo(session).name}
                               </div>
                             </div>
                           </div>
@@ -1153,109 +1183,116 @@ const PatientDetail = () => {
                 {selectedSession ? (
                   <div className="space-y-4">
                     <div className="flex items-center space-x-2">
-                      {selectedSession.tipo_sesion === "psicoterapia" ? (
+                      {getSessionTypeInfo(selectedSession).icon === 'brain' ? (
                         <Brain className="w-5 h-5 text-blue-600" />
                       ) : (
                         <Leaf className="w-5 h-5 text-green-600" />
                       )}
                       <h3 className="text-lg font-semibold">
-                        Sesión #{selectedSession.numero_sesion} - {selectedSession.tipo_sesion}
+                        Sesión #{selectedSession.numero_sesion} - {getSessionTypeInfo(selectedSession).name}
                       </h3>
                     </div>
                     
-                    <div className="grid grid-cols-1 gap-4">
-                      <div>
-                        <span className="font-medium text-gray-600">Fecha:</span>
-                        <div>{new Date(selectedSession.fecha).toLocaleDateString()}</div>
+                    <div className="space-y-6">
+                      {/* Basic Session Information */}
+                      <div className="grid grid-cols-1 gap-4">
+                        <div>
+                          <span className="font-medium text-gray-600">Fecha:</span>
+                          <div>{new Date(selectedSession.fecha).toLocaleDateString()}</div>
+                        </div>
+                        
+                        <div>
+                          <span className="font-medium text-gray-600">Tipo de Sesión:</span>
+                          <div className="flex items-center mt-1">
+                            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                              {getSessionTypeInfo(selectedSession).name}
+                            </Badge>
+                            {!getSessionTypeInfo(selectedSession).isLegacy && (
+                              <Badge variant="outline" className="ml-2 bg-purple-50 text-purple-700">
+                                Personalizada
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      
-                      {/* Session Type Specific Fields */}
-                      {selectedSession.tipo_sesion === "psicoterapia" && (
-                        <>
-                          {selectedSession.notas && (
-                            <div>
-                              <h4 className="font-semibold mb-2 flex items-center">
-                                <FileText className="w-4 h-4 mr-2" />
-                                Notas de la Sesión
-                              </h4>
-                              <div className="bg-gray-50 p-4 rounded-lg">
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                  {selectedSession.notas}
-                                </p>
-                              </div>
-                            </div>
-                          )}
-                          
-                          {selectedSession.temas_importantes && (
-                            <div>
-                              <h4 className="font-semibold mb-2 flex items-center">
-                                <MessageSquare className="w-4 h-4 mr-2" />
-                                Temas Importantes
-                              </h4>
-                              <div className="bg-blue-50 p-4 rounded-lg">
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                  {selectedSession.temas_importantes}
-                                </p>
-                              </div>
-                            </div>
-                          )}
-                        </>
-                      )}
 
-                      {selectedSession.tipo_sesion === "psicodelica" && (
-                        <>
-                          {selectedSession.intencion && (
-                            <div>
-                              <h4 className="font-semibold mb-2 flex items-center">
-                                <Leaf className="w-4 h-4 mr-2" />
-                                Intención
-                              </h4>
-                              <div className="bg-green-50 p-4 rounded-lg">
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                  {selectedSession.intencion}
-                                </p>
-                              </div>
-                            </div>
-                          )}
+                      {/* Basic Session Fields - Always show if they have content */}
+                      {(selectedSession.notas || selectedSession.temas_importantes || selectedSession.intencion || selectedSession.observaciones) && (
+                        <div className="border-t pt-4">
+                          <h4 className="font-semibold mb-4 flex items-center text-lg">
+                            <FileText className="w-5 h-5 mr-2" />
+                            Información Básica de la Sesión
+                          </h4>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {selectedSession.tipo_medicina && (
+                          <div className="space-y-4">
+                            {selectedSession.notas && (
                               <div>
-                                <span className="font-medium text-gray-600">Tipo de Medicina:</span>
-                                <div className="mt-1">
-                                  <Badge variant="outline" className="bg-purple-50 text-purple-700">
-                                    {selectedSession.tipo_medicina}
-                                  </Badge>
+                                <h5 className="font-medium mb-2 text-gray-700">Notas de la Sesión</h5>
+                                <div className="bg-gray-50 p-4 rounded-lg">
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {selectedSession.notas}
+                                  </p>
                                 </div>
                               </div>
                             )}
                             
-                            {selectedSession.cantidad !== undefined && selectedSession.cantidad !== null && (
+                            {selectedSession.temas_importantes && (
                               <div>
-                                <span className="font-medium text-gray-600">Cantidad:</span>
-                                <div className="mt-1">
-                                  <span className="text-sm bg-gray-100 px-2 py-1 rounded">
-                                    {selectedSession.cantidad}
-                                  </span>
+                                <h5 className="font-medium mb-2 text-gray-700">Temas Importantes</h5>
+                                <div className="bg-blue-50 p-4 rounded-lg">
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {selectedSession.temas_importantes}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                            
+                            {selectedSession.intencion && (
+                              <div>
+                                <h5 className="font-medium mb-2 text-gray-700">Intención</h5>
+                                <div className="bg-green-50 p-4 rounded-lg">
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {selectedSession.intencion}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                            
+                            {selectedSession.observaciones && (
+                              <div>
+                                <h5 className="font-medium mb-2 text-gray-700">Observaciones</h5>
+                                <div className="bg-gray-50 p-4 rounded-lg">
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {selectedSession.observaciones}
+                                  </p>
                                 </div>
                               </div>
                             )}
                           </div>
+                        </div>
+                      )}
+
+                      {/* Custom Fields from campos_datos */}
+                      {selectedSession.campos_datos && Object.keys(selectedSession.campos_datos).length > 0 && (
+                        <div className="border-t pt-4">
+                          <h4 className="font-semibold mb-4 flex items-center text-lg">
+                            <Settings className="w-5 h-5 mr-2" />
+                            Campos Personalizados
+                          </h4>
                           
-                          {selectedSession.observaciones && (
-                            <div>
-                              <h4 className="font-semibold mb-2 flex items-center">
-                                <FileText className="w-4 h-4 mr-2" />
-                                Observaciones
-                              </h4>
-                              <div className="bg-gray-50 p-4 rounded-lg">
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                  {selectedSession.observaciones}
-                                </p>
+                          <div className="space-y-4">
+                            {Object.entries(selectedSession.campos_datos).map(([fieldName, fieldValue]) => (
+                              <div key={fieldName}>
+                                <h5 className="font-medium mb-2 text-gray-700">{fieldName}</h5>
+                                <div className="bg-purple-50 p-4 rounded-lg">
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {typeof fieldValue === 'object' ? JSON.stringify(fieldValue, null, 2) : String(fieldValue)}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </>
+                            ))}
+                          </div>
+                        </div>
                       )}
 
                       {/* Video URL Section */}
@@ -1436,7 +1473,18 @@ const PatientDetail = () => {
                     <Label htmlFor="sessionType">Tipo de Sesión</Label>
                     <Select
                       value={sessionType}
-                      onValueChange={(value: SessionType) => setSessionType(value)}
+                      onValueChange={(value: SessionType) => {
+                        setSessionType(value);
+                        // Check if this is a custom session type
+                        const sessionTypeOption = getAvailableSessionTypes().find(type => type.value === value);
+                        if (sessionTypeOption?.isCustom) {
+                          setSelectedSessionType(sessionTypeOption.tipoSesion || null);
+                          setDynamicFieldsData({});
+                        } else {
+                          setSelectedSessionType(null);
+                          setDynamicFieldsData({});
+                        }
+                      }}
                       disabled={sessionFormLoading}
                     >
                       <SelectTrigger>
@@ -1480,6 +1528,64 @@ const PatientDetail = () => {
                       Esto ayuda a mejorar la precisión de la transcripción automática
                     </p>
                   </div>
+
+                  {/* Basic Session Information Fields */}
+                  <div className="border-t pt-4 mt-4">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center">
+                      <FileText className="w-5 h-5 mr-2" />
+                      Información Básica de la Sesión
+                    </h3>
+                    
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="notas">Notas de la Sesión</Label>
+                        <Textarea
+                          id="notas"
+                          value={notas}
+                          onChange={(e) => setNotas(e.target.value)}
+                          placeholder="Escribe las notas generales de la sesión..."
+                          disabled={sessionFormLoading}
+                          rows={3}
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="temasImportantes">Temas Importantes</Label>
+                        <Textarea
+                          id="temasImportantes"
+                          value={temasImportantes}
+                          onChange={(e) => setTemasImportantes(e.target.value)}
+                          placeholder="Escribe los temas importantes tratados..."
+                          disabled={sessionFormLoading}
+                          rows={3}
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="intencion">Intención</Label>
+                        <Textarea
+                          id="intencion"
+                          value={intencion}
+                          onChange={(e) => setIntencion(e.target.value)}
+                          placeholder="Escribe la intención de la sesión..."
+                          disabled={sessionFormLoading}
+                          rows={3}
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="observaciones">Observaciones</Label>
+                        <Textarea
+                          id="observaciones"
+                          value={observaciones}
+                          onChange={(e) => setObservaciones(e.target.value)}
+                          placeholder="Escribe observaciones adicionales..."
+                          disabled={sessionFormLoading}
+                          rows={3}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -1487,87 +1593,122 @@ const PatientDetail = () => {
             {/* Session Type Specific Fields */}
             <Card>
               <CardContent className="pt-6">
-                <Tabs defaultValue="psicoterapia" value={sessionType}>
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="psicoterapia">Psicoterapia</TabsTrigger>
-                    <TabsTrigger value="psicodelica">Psicodélica</TabsTrigger>
-                  </TabsList>
-                  
-                  <TabsContent value="psicoterapia" className="space-y-4">
-                    <div>
-                      <Label htmlFor="notas">Notas de la Sesión</Label>
-                      <Textarea
-                        id="notas"
-                        value={notasPsicoterapia}
-                        onChange={(e) => setNotasPsicoterapia(e.target.value)}
-                        placeholder="Escribe las notas de la sesión..."
-                        disabled={sessionFormLoading}
-                        rows={4}
-                      />
-                    </div>
+                {selectedSessionType ? (
+                  // Custom session type fields
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">{selectedSessionType.nombre}</h3>
+                    {selectedSessionType.descripcion && (
+                      <p className="text-gray-600">{selectedSessionType.descripcion}</p>
+                    )}
                     
-                    <div>
-                      <Label htmlFor="temas">Temas Importantes</Label>
-                      <Textarea
-                        id="temas"
-                        value={temasImportantes}
-                        onChange={(e) => setTemasImportantes(e.target.value)}
-                        placeholder="Escribe los temas importantes tratados..."
-                        disabled={sessionFormLoading}
-                        rows={3}
-                      />
+                    {selectedSessionType.campos.map((campo, index) => (
+                      <div key={index}>
+                        <Label htmlFor={`dynamic-${campo.nombre}`}>
+                          {campo.nombre}
+                          {campo.requerido && <span className="text-red-500 ml-1">*</span>}
+                        </Label>
+                        
+                        {campo.tipo === 'text' && (
+                          <Input
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: e.target.value
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'textarea' && (
+                          <Textarea
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: e.target.value
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                            rows={3}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'number' && (
+                          <Input
+                            type="number"
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: parseFloat(e.target.value)
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'select' && campo.opciones && (
+                          <Select
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onValueChange={(value) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: value
+                            }))}
+                            disabled={sessionFormLoading}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={campo.placeholder || `Selecciona ${campo.nombre}`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {campo.opciones.map((opcion, opcionIndex) => (
+                                <SelectItem key={opcionIndex} value={opcion}>
+                                  {opcion}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        
+                        {campo.tipo === 'checkbox' && (
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`dynamic-${campo.nombre}`}
+                              checked={dynamicFieldsData[campo.nombre] || false}
+                              onCheckedChange={(checked) => setDynamicFieldsData(prev => ({
+                                ...prev,
+                                [campo.nombre]: checked
+                              }))}
+                              disabled={sessionFormLoading}
+                            />
+                            <Label htmlFor={`dynamic-${campo.nombre}`}>
+                              {campo.placeholder || campo.nombre}
+                            </Label>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : customSessionTypes.length === 0 ? (
+                  // No session types available
+                  <div className="text-center py-8">
+                    <div className="text-gray-500 mb-4">
+                      <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                      <h3 className="text-lg font-medium">No hay tipos de sesiones disponibles</h3>
+                      <p className="text-sm">Crea tipos de sesiones personalizados desde el menú "Tipos de Sesiones" para poder crear nuevas sesiones.</p>
                     </div>
-                  </TabsContent>
-                  
-                  <TabsContent value="psicodelica" className="space-y-4">
-                    <div>
-                      <Label htmlFor="intencion">Intención</Label>
-                      <Textarea
-                        id="intencion"
-                        value={intencion}
-                        onChange={(e) => setIntencion(e.target.value)}
-                        placeholder="Escribe la intención de la sesión..."
-                        disabled={sessionFormLoading}
-                        rows={3}
-                      />
+                  </div>
+                ) : (
+                  // Show message to select a session type
+                  <div className="text-center py-8">
+                    <div className="text-gray-500 mb-4">
+                      <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                      <h3 className="text-lg font-medium">Selecciona un tipo de sesión</h3>
+                      <p className="text-sm">Elige un tipo de sesión del menú desplegable de arriba para continuar.</p>
                     </div>
-                    
-                    <div>
-                      <Label htmlFor="tipoMedicina">Tipo de Medicina</Label>
-                      <Input
-                        id="tipoMedicina"
-                        value={tipoMedicina}
-                        onChange={(e) => setTipoMedicina(e.target.value)}
-                        placeholder="Escribe el tipo de medicina..."
-                        disabled={sessionFormLoading}
-                      />
-                    </div>
-                    
-                    <div>
-                      <Label htmlFor="cantidad">Cantidad</Label>
-                      <Input
-                        type="number"
-                        id="cantidad"
-                        value={cantidad || ''}
-                        onChange={(e) => setCantidad(parseFloat(e.target.value))}
-                        placeholder="Escribe la cantidad..."
-                        disabled={sessionFormLoading}
-                      />
-                    </div>
-                    
-                    <div>
-                      <Label htmlFor="observaciones">Observaciones</Label>
-                      <Textarea
-                        id="observaciones"
-                        value={observaciones}
-                        onChange={(e) => setObservaciones(e.target.value)}
-                        placeholder="Escribe las observaciones..."
-                        disabled={sessionFormLoading}
-                        rows={3}
-                      />
-                    </div>
-                  </TabsContent>
-                </Tabs>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

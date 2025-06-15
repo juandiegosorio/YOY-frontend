@@ -5,7 +5,8 @@ import {
   MessageSquare, 
   Search, 
   LogOut, 
-  User as UserIcon
+  User as UserIcon,
+  FileText
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -53,6 +54,11 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
       title: "Mis pacientes", 
       path: "/dashboard/terapeuta/pacientes", 
       icon: <Users className="h-5 w-5 mr-2" /> 
+    },
+    { 
+      title: "Tipos de Sesiones", 
+      path: "/dashboard/terapeuta/tipos-sesiones", 
+      icon: <FileText className="h-5 w-5 mr-2" /> 
     },
     { 
       title: "Consultar IA", 

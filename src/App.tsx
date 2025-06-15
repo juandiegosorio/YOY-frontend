@@ -27,6 +27,7 @@ import PatientDetail from '@/pages/terapeuta/PatientDetail';
 import ConsultarIA from '@/pages/terapeuta/ConsultarIA';
 import BancoEjercicios from '@/pages/terapeuta/BancoEjercicios';
 import PerfilTerapeuta from '@/pages/terapeuta/PerfilTerapeuta';
+import TiposSesiones from '@/pages/terapeuta/TiposSesiones';
 
 // Patient Pages
 import SesionesAnteriores from '@/pages/paciente/SesionesAnteriores';
@@ -91,6 +92,16 @@ const App: React.FC = () => {
                   <ProtectedRoute allowedRoles={['terapeuta']}>
                     <TherapistLayout>
                       <PatientDetail />
+                    </TherapistLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/terapeuta/tipos-sesiones"
+                element={
+                  <ProtectedRoute allowedRoles={['terapeuta']}>
+                    <TherapistLayout>
+                      <TiposSesiones />
                     </TherapistLayout>
                   </ProtectedRoute>
                 }
