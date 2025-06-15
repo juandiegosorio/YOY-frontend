@@ -8,7 +8,9 @@ import {
   Trash2,
   Brain,
   Leaf,
-  Eye
+  Eye,
+  Copy,
+  CheckCircle
 } from "lucide-react";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -36,7 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { Patient, PatientFrontend } from '@/types/patient';
+import { Patient, PatientFrontend, UnifiedPatient, CreateUnifiedPatientRequest, PatientCreationResponse } from '@/types/patient';
 
 const MisPacientes = () => {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -44,12 +46,21 @@ const MisPacientes = () => {
   
   console.log('[MisPacientes] Component Render/Re-render. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading);
 
-  const [patients, setPatients] = useState<PatientFrontend[]>([]);
+  const [patients, setPatients] = useState<UnifiedPatient[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isAddPatientOpen, setIsAddPatientOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [patientToDelete, setPatientToDelete] = useState<string | null>(null);
+  const [isCredentialsDialogOpen, setIsCredentialsDialogOpen] = useState(false);
+  const [patientCredentials, setPatientCredentials] = useState<{
+    email: string;
+    password: string;
+    patientName: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [newPatient, setNewPatient] = useState<{
+    email: string;
+    telefono_paciente: string;
     nombre: string;
     apellido: string;
     edad: number | null;
@@ -61,6 +72,8 @@ const MisPacientes = () => {
     ha_hecho_psicodelicos: boolean | null;
     ha_hecho_constelaciones: boolean | null;
   }>({
+    email: '',
+    telefono_paciente: '',
     nombre: '',
     apellido: '',
     edad: null,
@@ -83,35 +96,19 @@ const MisPacientes = () => {
         return;
       }      
       
-      console.log('[MisPacientes] fetchPatients: Attempting to fetch patients for therapist:', user.id);
+      console.log('[MisPacientes] fetchPatients: Attempting to fetch unified patients for therapist:', user.id);
       setLoading(true);
       try {
-        const data = await apiGet<Patient[]>('/pacientes/');
+        const data = await apiGet<UnifiedPatient[]>('/pacientes/unified');
         
         console.log('[MisPacientes] fetchPatients: Response data:', data);
         
         if (Array.isArray(data)) {
-          const mappedPatients = data.map(patient => ({
-            id: patient.id.toString(),
-            nombre: patient.nombre?.trim() || '',
-            apellido: patient.apellido?.trim() || '',
-            edad: patient.edad,
-            estado_civil: patient.estado_civil,
-            profesion_ocupacion: patient.profesion_ocupacion,
-            nivel_escolaridad: patient.nivel_escolaridad,
-            ha_hecho_terapia: patient.ha_hecho_terapia,
-            ha_hecho_psicodelicos: patient.ha_hecho_psicodelicos,
-            ha_hecho_constelaciones: patient.ha_hecho_constelaciones,
-            propuesta_terapia: patient.propuesta_terapia,
-            tipo_servicio: patient.tipo_servicio,
-            fecha_creacion: patient.fecha_creacion,
-            terapeuta_id: patient.terapeuta_id
-          }));
-          console.log('[MisPacientes] fetchPatients: Mapped patients:', mappedPatients);
-          setPatients(mappedPatients);
+          console.log('[MisPacientes] fetchPatients: Unified patients:', data);
+          setPatients(data);
           
           // Fetch session counts for all patients
-          await fetchSessionCounts(mappedPatients);
+          await fetchSessionCounts(data);
         } else {
           console.warn('[MisPacientes] fetchPatients: Response data is not an array:', data);
           setPatients([]);
@@ -172,10 +169,29 @@ const MisPacientes = () => {
   const handleAddPatient = async () => {
     console.log('[MisPacientes] handleAddPatient called. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading, 'newPatient:', newPatient);
 
-    if (!newPatient.nombre || !newPatient.apellido) {
-      console.log('[MisPacientes] Validation failed: nombre or apellido missing.');
+    // Validation for required fields
+    if (!newPatient.nombre || !newPatient.apellido || !newPatient.email || !newPatient.telefono_paciente) {
+      console.log('[MisPacientes] Validation failed: required fields missing.');
       toast.error("Error de validación", {
-        description: "Por favor, rellena los campos obligatorios (nombre y apellido).",
+        description: "Por favor, rellena todos los campos obligatorios (nombre, apellido, email y teléfono).",
+      });
+      return;
+    }
+
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(newPatient.email)) {
+      toast.error("Error de validación", {
+        description: "Por favor, ingresa un email válido.",
+      });
+      return;
+    }
+
+    // Phone format validation (basic)
+    const phoneRegex = /^[\d\s\-\+\(\)]+$/;
+    if (!phoneRegex.test(newPatient.telefono_paciente)) {
+      toast.error("Error de validación", {
+        description: "Por favor, ingresa un número de teléfono válido.",
       });
       return;
     }
@@ -188,31 +204,43 @@ const MisPacientes = () => {
       return;
     }
 
-    console.log('[MisPacientes] All checks passed. Proceeding to create patient.');
+    console.log('[MisPacientes] All checks passed. Proceeding to create unified patient.');
 
     try {
-      // Backend expects non-null values for most fields, provide defaults
-      const patientDataToSend = {
+      // Create unified patient data
+      const unifiedPatientData: CreateUnifiedPatientRequest = {
+        // Required fields
+        email: newPatient.email,
+        telefono_paciente: newPatient.telefono_paciente,
+        
+        // Patient personal information
         nombre: newPatient.nombre,
         apellido: newPatient.apellido,
-        edad: newPatient.edad || 0, // Backend expects int, not null
-        estado_civil: newPatient.estado_civil || "", // Backend expects str, not null
-        profesion_ocupacion: newPatient.profesion_ocupacion || "", // Backend expects str, not null
-        nivel_escolaridad: newPatient.nivel_escolaridad || "", // Backend expects str, not null
-        ha_hecho_terapia: newPatient.ha_hecho_terapia ?? false, // Backend expects bool, not null
-        ha_hecho_psicodelicos: newPatient.ha_hecho_psicodelicos, // This can be null (Optional)
-        ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones, // This can be null (Optional)
-        propuesta_terapia: newPatient.propuesta_terapia || "", // Backend expects str, not null
-        // tipo_servicio removed - will be derived from sessions
-        // Note: NO terapeuta_id here - backend handles this automatically
+        edad: newPatient.edad,
+        estado_civil: newPatient.estado_civil,
+        profesion_ocupacion: newPatient.profesion_ocupacion,
+        nivel_escolaridad: newPatient.nivel_escolaridad,
+        ha_hecho_terapia: newPatient.ha_hecho_terapia,
+        ha_hecho_psicodelicos: newPatient.ha_hecho_psicodelicos,
+        ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones,
+        propuesta_terapia: newPatient.propuesta_terapia,
+        tipo_servicio: null, // Will be derived from sessions
+        
+        // Therapy-specific information (optional)
+        fecha_ingreso: new Date().toISOString().split('T')[0], // Today's date
+        estado_terapia: "activo",
+        notas_terapeuticas: null,
+        objetivos_terapia: null,
+        plan_tratamiento: null
       };
-        console.log('[MisPacientes] Sending patient data to API:', patientDataToSend);
+
+      console.log('[MisPacientes] Sending unified patient data to API:', unifiedPatientData);
       
-      const createdPatientResponse = await apiPost<Patient>('/pacientes/', patientDataToSend);
+      const createdPatientResponse = await apiPost<PatientCreationResponse>('/pacientes/unified', unifiedPatientData);
       console.log('[MisPacientes] API Response:', createdPatientResponse);
       
       // Check if the response has the expected structure
-      if (!createdPatientResponse || !createdPatientResponse.id) {
+      if (!createdPatientResponse || !createdPatientResponse.patient_id) {
         console.error('[MisPacientes] Invalid response structure:', createdPatientResponse);
         toast.error("Error al crear paciente", {
           description: "La respuesta del servidor no tiene el formato esperado.",
@@ -220,31 +248,27 @@ const MisPacientes = () => {
         return;
       }
 
-      // Add the newly created patient to the state
-      const newPatientFrontend: PatientFrontend = {
-        id: createdPatientResponse.id.toString(),
-        nombre: createdPatientResponse.nombre?.trim() || '',
-        apellido: createdPatientResponse.apellido?.trim() || '',
-        edad: createdPatientResponse.edad,
-        estado_civil: createdPatientResponse.estado_civil,
-        profesion_ocupacion: createdPatientResponse.profesion_ocupacion,
-        nivel_escolaridad: createdPatientResponse.nivel_escolaridad,
-        ha_hecho_terapia: createdPatientResponse.ha_hecho_terapia,
-        ha_hecho_psicodelicos: createdPatientResponse.ha_hecho_psicodelicos,
-        ha_hecho_constelaciones: createdPatientResponse.ha_hecho_constelaciones,
-        propuesta_terapia: createdPatientResponse.propuesta_terapia,
-        tipo_servicio: createdPatientResponse.tipo_servicio, // Now nullable - derived from sessions
-        fecha_creacion: createdPatientResponse.fecha_creacion,
-        terapeuta_id: createdPatientResponse.terapeuta_id
-      };
+      // Show success message
+      toast.success("¡Paciente creado con éxito!", {
+        description: `${newPatient.nombre} ${newPatient.apellido} ha sido creado correctamente.`,
+        duration: 5000,
+      });
 
-      console.log('[MisPacientes] New patient frontend object:', newPatientFrontend);
+      // Show credentials dialog
+      setPatientCredentials({
+        email: createdPatientResponse.email,
+        password: createdPatientResponse.temporary_password,
+        patientName: `${newPatient.nombre} ${newPatient.apellido}`
+      });
+      setIsCredentialsDialogOpen(true);
 
-      setPatients(prevPatients => [...prevPatients, newPatientFrontend]);
+      // Close the add patient dialog
       setIsAddPatientOpen(false);
       
       // Reset the form
       setNewPatient({
+        email: '',
+        telefono_paciente: '',
         nombre: '',
         apellido: '',
         edad: null,
@@ -256,21 +280,30 @@ const MisPacientes = () => {
         ha_hecho_psicodelicos: null,
         ha_hecho_constelaciones: null,
       });
-      
-      toast.success("Paciente creado con éxito", {
-        description: `${newPatientFrontend.nombre} ${newPatientFrontend.apellido} ha sido añadido a tu lista de pacientes.`,
-      });
+
+      // Note: Patient list will be refreshed when credentials dialog is closed
       
     } catch (error) {
-      console.error('[MisPacientes] Error creating patient:', error);
-      toast.error("Error al crear paciente", {
-        description: error instanceof Error ? error.message : "No se pudo crear el paciente. Por favor, intenta de nuevo.",
-      });
+      console.error('[MisPacientes] Error creating unified patient:', error);
+      
+      // Handle specific error cases
+      if (error instanceof Error && error.message.includes('already exists')) {
+        toast.error("Email ya existe", {
+          description: "Ya existe un usuario con este email. Por favor, usa un email diferente.",
+        });
+      } else {
+        toast.error("Error al crear paciente", {
+          description: error instanceof Error ? error.message : "No se pudo crear el paciente. Por favor, intenta de nuevo.",
+        });
+      }
     }
   };
 
   const handleDeletePatient = async () => {
     if (!patientToDelete) return;
+
+    const patientName = patients.find(p => p.id === patientToDelete);
+    const patientDisplayName = patientName ? `${patientName.nombre} ${patientName.apellido}` : 'el paciente';
 
     try {
       await apiDelete(`/pacientes/${patientToDelete}`);
@@ -279,13 +312,32 @@ const MisPacientes = () => {
       setIsDeleteDialogOpen(false);
       setPatientToDelete(null);
       
-      toast.success("Paciente eliminado", {
-        description: "El paciente ha sido eliminado de tu lista correctamente.",
+      toast.success(`${patientDisplayName} eliminado correctamente`, {
+        description: "El paciente y todos sus datos asociados han sido eliminados permanentemente.",
       });
     } catch (error) {
       console.error('[MisPacientes] Error deleting patient:', error);
+      
+      // Parse specific error messages for better user feedback
+      let errorMessage = "No se pudo eliminar el paciente. Por favor, intenta de nuevo.";
+      
+      if (error instanceof Error) {
+        const errorStr = error.message.toLowerCase();
+        
+        if (errorStr.includes('foreign key') || errorStr.includes('constraint')) {
+          errorMessage = "No se puede eliminar el paciente porque tiene datos asociados (sesiones, ejercicios, etc.). Los administradores del sistema han sido notificados.";
+        } else if (errorStr.includes('permission') || errorStr.includes('forbidden')) {
+          errorMessage = "No tienes permisos para eliminar este paciente.";
+        } else if (errorStr.includes('not found')) {
+          errorMessage = "El paciente ya no existe o ha sido eliminado.";
+        } else if (errorStr.includes('network') || errorStr.includes('connection')) {
+          errorMessage = "Error de conexión. Verifica tu conexión a internet e intenta de nuevo.";
+        }
+      }
+      
       toast.error("Error al eliminar paciente", {
-        description: error instanceof Error ? error.message : "No se pudo eliminar el paciente. Por favor, intenta de nuevo.",
+        description: errorMessage,
+        duration: 8000, // Longer duration for error messages
       });
     }
   };
@@ -315,7 +367,7 @@ const MisPacientes = () => {
     );
   };
 
-  const fetchSessionCounts = async (patients: PatientFrontend[]) => {
+  const fetchSessionCounts = async (patients: UnifiedPatient[]) => {
     const counts: Record<string, number> = {};
     
     // Fetch session counts for all patients in parallel
@@ -338,7 +390,52 @@ const MisPacientes = () => {
     navigate(`/dashboard/terapeuta/pacientes/${patientId}`);
   };
 
-  const renderPatientCard = (patient: PatientFrontend) => (
+  const copyToClipboard = async (text: string, fieldName: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(fieldName);
+      toast.success(`${fieldName} copiado al portapapeles`);
+      
+      // Reset the copied state after 2 seconds
+      setTimeout(() => {
+        setCopiedField(null);
+      }, 2000);
+    } catch (error) {
+      console.error('Error copying to clipboard:', error);
+      toast.error('Error al copiar al portapapeles');
+    }
+  };
+
+  const refreshPatientsList = async () => {
+    if (!user || !user.id) {
+      console.log('[refreshPatientsList] User not available');
+      return;
+    }      
+    
+    console.log('[refreshPatientsList] Refreshing patients list');
+    setLoading(true);
+    try {
+      const data = await apiGet<UnifiedPatient[]>('/pacientes/unified');
+      
+      if (Array.isArray(data)) {
+        console.log('[refreshPatientsList] Updated patients:', data);
+        setPatients(data);
+        
+        // Fetch session counts for all patients
+        await fetchSessionCounts(data);
+      } else {
+        console.warn('[refreshPatientsList] Response data is not an array:', data);
+        setPatients([]);
+      }
+    } catch (error) {
+      console.error('[refreshPatientsList] Error refreshing patients list:', error);
+      // Don't show error toast here since it might be during a successful operation
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderPatientCard = (patient: UnifiedPatient) => (
     <Card key={patient.id} className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
       <div onClick={() => handlePatientClick(patient.id)}>
         <CardHeader className="p-4 bg-therapy-light-cream/30">
@@ -352,6 +449,8 @@ const MisPacientes = () => {
                 <p className="text-sm text-gray-500">
                   {patient.edad ? `${patient.edad} años` : 'Edad no especificada'}
                 </p>
+                <p className="text-xs text-blue-600 mt-1">{patient.email}</p>
+                {patient.telefono_paciente && <p className="text-xs text-gray-500">{patient.telefono_paciente}</p>}
                 {patient.profesion_ocupacion && <p className="text-xs text-gray-500 mt-1">{patient.profesion_ocupacion}</p>}
                 <div className="flex space-x-1 mt-2">
                   {getSessionCountBadge(patient.id)}
@@ -461,11 +560,44 @@ const MisPacientes = () => {
            <DialogHeader>
              <DialogTitle>Añadir nuevo paciente</DialogTitle>
              <DialogDescription>
-               Completa la información para registrar un nuevo paciente. Campos marcados con * son obligatorios.
+               Completa la información para registrar un nuevo paciente. Se creará una cuenta de usuario con las credenciales proporcionadas. Campos marcados con * son obligatorios.
              </DialogDescription>
            </DialogHeader>
            <form onSubmit={(e) => { e.preventDefault(); handleAddPatient(); }}>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+               {/* Login Credentials Section */}
+               <div className="space-y-1 md:col-span-2">
+                 <Label className="text-sm font-semibold text-blue-600">Credenciales de Acceso</Label>
+                 <p className="text-xs text-gray-500">Estos datos se usarán para que el paciente pueda iniciar sesión</p>
+               </div>
+               <div className="space-y-1">
+                 <Label htmlFor="email">Email * (para login)</Label>
+                 <Input
+                   id="email"
+                   type="email"
+                   value={newPatient.email}
+                   onChange={(e) => setNewPatient({ ...newPatient, email: e.target.value })}
+                   placeholder="email@ejemplo.com"
+                   required
+                 />
+                 <p className="text-xs text-gray-500">Este email será usado para el login del paciente</p>
+               </div>
+               <div className="space-y-1">
+                 <Label htmlFor="telefono_paciente">Teléfono *</Label>
+                 <Input
+                   id="telefono_paciente"
+                   type="tel"
+                   value={newPatient.telefono_paciente}
+                   onChange={(e) => setNewPatient({ ...newPatient, telefono_paciente: e.target.value })}
+                   placeholder="+1234567890"
+                   required
+                 />
+               </div>
+               
+               {/* Personal Information Section */}
+               <div className="space-y-1 md:col-span-2">
+                 <Label className="text-sm font-semibold text-green-600">Información Personal</Label>
+               </div>
                <div className="space-y-1"> 
                  <Label htmlFor="nombre">Nombre *</Label>
                  <Input
@@ -575,19 +707,127 @@ const MisPacientes = () => {
        </Dialog>
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Confirmar eliminación</DialogTitle>
-            <DialogDescription>
-              ¿Estás seguro de que deseas eliminar a este paciente de tu lista? Esta acción no se puede deshacer.
+            <DialogTitle className="flex items-center space-x-2 text-red-600">
+              <Trash2 className="w-5 h-5" />
+              <span>Confirmar eliminación de paciente</span>
+            </DialogTitle>
+            <DialogDescription className="space-y-3">
+              <p>
+                ¿Estás seguro de que deseas eliminar permanentemente a{' '}
+                <strong>{patients.find(p => p.id === patientToDelete)?.nombre} {patients.find(p => p.id === patientToDelete)?.apellido}</strong>?
+              </p>
+              <div className="bg-red-50 p-3 rounded-lg border border-red-200">
+                <p className="text-sm text-red-800 font-medium">⚠️ Esta acción eliminará permanentemente:</p>
+                <ul className="text-sm text-red-700 mt-2 space-y-1">
+                  <li>• Los datos personales del paciente</li>
+                  <li>• Todas las sesiones registradas</li>
+                  <li>• Ejercicios y módulos asignados</li>
+                  <li>• Conversaciones con IA</li>
+                  <li>• La cuenta de usuario del paciente</li>
+                </ul>
+              </div>
+              <p className="text-sm font-medium text-gray-700">
+                Esta acción no se puede deshacer. El paciente perderá acceso a su cuenta.
+              </p>
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="space-x-2">
             <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={handleDeletePatient}>
-              Eliminar
+            <Button variant="destructive" onClick={handleDeletePatient} className="bg-red-600 hover:bg-red-700">
+              Sí, eliminar permanentemente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Credentials Dialog */}
+      <Dialog open={isCredentialsDialogOpen} onOpenChange={() => {
+        // Prevent closing by clicking outside or pressing escape - user must click "Entendido"
+      }}>
+        <DialogContent className="sm:max-w-[500px]" onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center space-x-2">
+              <CheckCircle className="w-6 h-6 text-green-600" />
+              <span>¡Paciente creado exitosamente!</span>
+            </DialogTitle>
+            <DialogDescription>
+              Se han generado las credenciales de acceso para <strong>{patientCredentials?.patientName}</strong>. 
+              Guarda estas credenciales de forma segura y compártelas con el paciente.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {patientCredentials && (
+            <div className="space-y-4 py-4">
+              <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <h4 className="font-semibold text-blue-900 mb-3">Credenciales de Acceso</h4>
+                
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 bg-white rounded border">
+                    <div>
+                      <Label className="text-sm font-medium text-gray-600">Email</Label>
+                      <p className="text-sm font-mono">{patientCredentials.email}</p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboard(patientCredentials.email, 'Email')}
+                      className="ml-2"
+                    >
+                      {copiedField === 'Email' ? (
+                        <CheckCircle className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+                  
+                  <div className="flex items-center justify-between p-3 bg-white rounded border">
+                    <div>
+                      <Label className="text-sm font-medium text-gray-600">Contraseña Temporal</Label>
+                      <p className="text-sm font-mono">{patientCredentials.password}</p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboard(patientCredentials.password, 'Contraseña')}
+                      className="ml-2"
+                    >
+                      {copiedField === 'Contraseña' ? (
+                        <CheckCircle className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                <p className="text-sm text-amber-800">
+                  <strong>Importante:</strong> El paciente deberá cambiar esta contraseña temporal en su primer inicio de sesión.
+                  Asegúrate de proporcionar estas credenciales de forma segura.
+                </p>
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button 
+              onClick={async () => {
+                setIsCredentialsDialogOpen(false);
+                setPatientCredentials(null);
+                setCopiedField(null);
+                
+                // Refresh the patient list to show the newly created patient
+                await refreshPatientsList();
+              }}
+              className="w-full"
+            >
+              Entendido
             </Button>
           </DialogFooter>
         </DialogContent>

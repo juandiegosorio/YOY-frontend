@@ -1062,7 +1062,7 @@ const PatientDetail = () => {
           <div className="flex items-start space-x-6">
             <Avatar className="w-20 h-20">
               <AvatarFallback className="text-lg">
-                {patient.nombre[0]}{patient.apellido[0]}
+                {patient.nombre?.[0] || ''}{patient.apellido?.[0] || ''}
               </AvatarFallback>
             </Avatar>
             
