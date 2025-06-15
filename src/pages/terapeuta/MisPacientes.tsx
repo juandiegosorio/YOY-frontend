@@ -109,6 +109,9 @@ const MisPacientes = () => {
           }));
           console.log('[MisPacientes] fetchPatients: Mapped patients:', mappedPatients);
           setPatients(mappedPatients);
+          
+          // Fetch session counts for all patients
+          await fetchSessionCounts(mappedPatients);
         } else {
           console.warn('[MisPacientes] fetchPatients: Response data is not an array:', data);
           setPatients([]);
@@ -292,8 +295,12 @@ const MisPacientes = () => {
     setIsDeleteDialogOpen(true);
   };
 
-  const getServiceBadges = (tipo_servicio: string | null) => {
-    if (!tipo_servicio) {
+  const [patientSessionCounts, setPatientSessionCounts] = useState<Record<string, number>>({});
+
+  const getSessionCountBadge = (patientId: string) => {
+    const sessionCount = patientSessionCounts[patientId] || 0;
+    
+    if (sessionCount === 0) {
       return (
         <Badge variant="outline" className="text-gray-500">
           Sin sesiones
@@ -301,22 +308,30 @@ const MisPacientes = () => {
       );
     }
 
-    const badges = [];
-    if (tipo_servicio === "psicoterapia" || tipo_servicio === "ambos") {
-      badges.push(
-        <Badge key="psicoterapia" variant="default" className="bg-blue-500 text-white">
-          Psicoterapia
-        </Badge>
-      );
-    }
-    if (tipo_servicio === "psicodelicos" || tipo_servicio === "ambos") {
-      badges.push(
-        <Badge key="psicodelicos" variant="default" className="bg-purple-500 text-white">
-          Psicodélicos
-        </Badge>
-      );
-    }
-    return <div className="flex flex-wrap gap-1">{badges}</div>;
+    return (
+      <Badge variant="default" className="bg-blue-500 text-white">
+        {sessionCount} {sessionCount === 1 ? 'sesión' : 'sesiones'}
+      </Badge>
+    );
+  };
+
+  const fetchSessionCounts = async (patients: PatientFrontend[]) => {
+    const counts: Record<string, number> = {};
+    
+    // Fetch session counts for all patients in parallel
+    await Promise.all(
+      patients.map(async (patient) => {
+        try {
+          const sessions = await apiGet<any[]>(`/sesiones/paciente/${patient.id}`);
+          counts[patient.id] = Array.isArray(sessions) ? sessions.length : 0;
+        } catch (error) {
+          console.log(`Could not fetch sessions for patient ${patient.id}`);
+          counts[patient.id] = 0;
+        }
+      })
+    );
+    
+    setPatientSessionCounts(counts);
   };
 
   const handlePatientClick = (patientId: string) => {
@@ -339,7 +354,7 @@ const MisPacientes = () => {
                 </p>
                 {patient.profesion_ocupacion && <p className="text-xs text-gray-500 mt-1">{patient.profesion_ocupacion}</p>}
                 <div className="flex space-x-1 mt-2">
-                  {getServiceBadges(patient.tipo_servicio)}
+                  {getSessionCountBadge(patient.id)}
                 </div>
               </div>
             </div>

@@ -893,8 +893,10 @@ const PatientDetail = () => {
     }
   };
 
-  const getServiceBadges = (tipo_servicio: string | null) => {
-    if (!tipo_servicio) {
+  const getSessionCountBadge = () => {
+    const sessionCount = sessions?.length || 0;
+    
+    if (sessionCount === 0) {
       return (
         <Badge variant="outline" className="text-gray-500">
           Sin sesiones
@@ -902,22 +904,11 @@ const PatientDetail = () => {
       );
     }
 
-    const badges = [];
-    if (tipo_servicio === "psicoterapia" || tipo_servicio === "ambos") {
-      badges.push(
-        <Badge key="psicoterapia" variant="default" className="bg-blue-500 text-white">
-          Psicoterapia
-        </Badge>
-      );
-    }
-    if (tipo_servicio === "psicodelicos" || tipo_servicio === "ambos") {
-      badges.push(
-        <Badge key="psicodelicos" variant="default" className="bg-purple-500 text-white">
-          Psicodélicos
-        </Badge>
-      );
-    }
-    return <div className="flex flex-wrap gap-1">{badges}</div>;
+    return (
+      <Badge variant="default" className="bg-blue-500 text-white">
+        {sessionCount} {sessionCount === 1 ? 'sesión' : 'sesiones'}
+      </Badge>
+    );
   };
 
   const fetchCustomSessionTypes = async () => {
@@ -1081,7 +1072,7 @@ const PatientDetail = () => {
                   {patient.nombre} {patient.apellido}
                 </h2>
                 <div className="flex space-x-2">
-                  {getServiceBadges(patient.tipo_servicio)}
+                  {getSessionCountBadge()}
                 </div>
               </div>
               
