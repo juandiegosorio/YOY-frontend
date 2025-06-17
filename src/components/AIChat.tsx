@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiPost } from "@/lib/api";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 
 type Message = {
   id: number;
@@ -32,6 +33,7 @@ const AIChat = ({
   initialMessage,
   className = ""
 }: AIChatProps) => {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -90,11 +92,14 @@ const AIChat = ({
         requestData.patient_id = patientId;
       }
 
+      // Use patient-specific endpoint for patients or regular endpoint for therapists
+      const endpoint = (user?.role === 'paciente') ? "/ai-agent/patient-chat" : "/ai-agent/chat";
+      
       const response = await apiPost<{
         response: string;
         user_type: string;
         timestamp: string;
-      }>("/ai-agent/chat", requestData);
+      }>(endpoint, requestData);
 
       const assistantMessage: Message = {
         id: messages.length + 2,
