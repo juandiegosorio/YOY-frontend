@@ -52,6 +52,7 @@ export interface UnifiedPatient {
   objetivos_terapia: string | null;
   plan_tratamiento: string | null;
   total_sesiones: number;
+  total_tiempo_minutos: number;
   ultima_sesion: string | null;
   proxima_cita: string | null;
 }

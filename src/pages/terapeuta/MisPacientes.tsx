@@ -349,21 +349,33 @@ const MisPacientes = () => {
 
   const [patientSessionCounts, setPatientSessionCounts] = useState<Record<string, number>>({});
 
-  const getSessionCountBadge = (patientId: string) => {
-    const sessionCount = patientSessionCounts[patientId] || 0;
+  const getSessionMetricsBadges = (patient: UnifiedPatient) => {
+    const sessionCount = patientSessionCounts[patient.id] || patient.total_sesiones || 0;
+    const totalMinutes = patient.total_tiempo_minutos || 0;
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remainingMinutes = totalMinutes % 60;
     
-    if (sessionCount === 0) {
-      return (
-        <Badge variant="outline" className="text-gray-500">
-          Sin sesiones
-        </Badge>
-      );
-    }
-
-    return (
+    const sessionBadge = sessionCount === 0 ? (
+      <Badge variant="outline" className="text-gray-500">
+        Sin sesiones
+      </Badge>
+    ) : (
       <Badge variant="default" className="bg-blue-500 text-white">
         {sessionCount} {sessionCount === 1 ? 'sesión' : 'sesiones'}
       </Badge>
+    );
+
+    const timeBadge = totalMinutes > 0 ? (
+      <Badge variant="secondary" className="bg-green-100 text-green-800">
+        {totalHours > 0 ? `${totalHours}h ${remainingMinutes}m` : `${totalMinutes}m`}
+      </Badge>
+    ) : null;
+
+    return (
+      <div className="flex space-x-1 mt-2">
+        {sessionBadge}
+        {timeBadge}
+      </div>
     );
   };
 
@@ -452,9 +464,7 @@ const MisPacientes = () => {
                 <p className="text-xs text-blue-600 mt-1">{patient.email}</p>
                 {patient.telefono_paciente && <p className="text-xs text-gray-500">{patient.telefono_paciente}</p>}
                 {patient.profesion_ocupacion && <p className="text-xs text-gray-500 mt-1">{patient.profesion_ocupacion}</p>}
-                <div className="flex space-x-1 mt-2">
-                  {getSessionCountBadge(patient.id)}
-                </div>
+                {getSessionMetricsBadges(patient)}
               </div>
             </div>
             <DropdownMenu>

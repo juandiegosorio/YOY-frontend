@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
 import { toast } from 'sonner';
-import { PatientFrontend } from '@/types/patient';
+import { PatientFrontend, UnifiedPatient } from '@/types/patient';
 import { Session, SessionCreate, TipoSesion, SessionTypeOption } from '@/types/session';
 import { format } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
@@ -111,7 +111,7 @@ const PatientDetail = () => {
   // Ref for video upload component
   const videoUploadRef = useRef<VideoUploadRef>(null);
   
-  const [patient, setPatient] = useState<PatientFrontend | null>(null);
+  const [patient, setPatient] = useState<UnifiedPatient | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [modules, setModules] = useState<Module[]>([]);
@@ -285,8 +285,8 @@ const PatientDetail = () => {
       
       setLoading(true);
       try {
-        // Fetch patient details
-        const patientData = await apiGet<PatientFrontend>(`/pacientes/${id}`);
+        // Fetch patient details using unified endpoint
+        const patientData = await apiGet<UnifiedPatient>(`/pacientes/unified/${id}`);
         setPatient(patientData);
 
         // Try to fetch patient sessions - handle 404 gracefully
@@ -520,7 +520,7 @@ const PatientDetail = () => {
       const sessionData: SessionCreate = {
         tipo_sesion_id: sessionTypeId,
         paciente_id: patient.id,
-        terapeuta_id: user?.id || patient.terapeuta_id || 'unknown',
+        terapeuta_id: user?.id || 'unknown',
         fecha: formatDateForAPI(fecha),
         numero_sesion: numeroSesion,
         video_url: videoUrl || undefined,
@@ -911,6 +911,34 @@ const PatientDetail = () => {
     );
   };
 
+  const getPatientMetrics = () => {
+    const sessionCount = sessions?.length || 0;
+    
+    // Use total_tiempo_minutos from patient data if available, otherwise calculate from sessions
+    const totalMinutes = patient?.total_tiempo_minutos || sessions?.reduce((total, session) => {
+      // If session has duracion_minutos field, use it, otherwise default to 0
+      const duration = (session as any).duracion_minutos || 0;
+      return total + duration;
+    }, 0) || 0;
+    
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remainingMinutes = totalMinutes % 60;
+    
+    const lastSession = sessions?.length > 0 
+      ? sessions.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0]
+      : null;
+
+    return {
+      sessionCount,
+      totalMinutes,
+      totalHours,
+      remainingMinutes,
+      lastSessionDate: lastSession?.fecha || null,
+      patientCreationDate: patient?.fecha_creacion || null,
+      formattedTotalTime: totalHours > 0 ? `${totalHours}h ${remainingMinutes}m` : `${totalMinutes}m`
+    };
+  };
+
   const fetchCustomSessionTypes = async () => {
     try {
       const response = await apiGet(`/tipos-sesion/?terapeuta_id=${user?.id}&activo=true`) as TipoSesion[];
@@ -1093,6 +1121,72 @@ const PatientDetail = () => {
                   <span className="font-medium text-gray-600">Escolaridad:</span>
                   <div>{patient.nivel_escolaridad || 'N/A'}</div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Patient Metrics Card */}
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Clock className="w-5 h-5 mr-2" />
+            Métricas de Terapia
+          </CardTitle>
+          <CardDescription>
+            Estadísticas del progreso terapéutico
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-blue-600 mb-1">
+                {getPatientMetrics().sessionCount}
+              </div>
+              <div className="text-sm text-gray-600">
+                Total de Sesiones
+              </div>
+            </div>
+            
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600 mb-1">
+                {getPatientMetrics().totalMinutes > 0 ? getPatientMetrics().formattedTotalTime : '0m'}
+              </div>
+              <div className="text-sm text-gray-600">
+                Tiempo Total de Terapia
+              </div>
+            </div>
+            
+            <div className="text-center">
+              <div className="text-2xl font-bold text-purple-600 mb-1">
+                {getPatientMetrics().patientCreationDate 
+                  ? new Date(getPatientMetrics().patientCreationDate!).toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric'
+                    })
+                  : 'N/A'
+                }
+              </div>
+              <div className="text-sm text-gray-600">
+                Fecha de Registro
+              </div>
+            </div>
+            
+            <div className="text-center">
+              <div className="text-2xl font-bold text-orange-600 mb-1">
+                {getPatientMetrics().lastSessionDate 
+                  ? new Date(getPatientMetrics().lastSessionDate!).toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric'
+                    })
+                  : 'N/A'
+                }
+              </div>
+              <div className="text-sm text-gray-600">
+                Última Sesión
               </div>
             </div>
           </div>
