@@ -1012,7 +1012,7 @@ const BancoEjercicios = () => {
 
       {/* Exercise Detail Dialog */}
       <Dialog open={isExerciseDetailOpen} onOpenChange={setIsExerciseDetailOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selectedExercise?.titulo}</DialogTitle>
             <DialogDescription>
@@ -1125,7 +1125,7 @@ const BancoEjercicios = () => {
 
       {/* Module Detail Dialog */}
       <Dialog open={isModuleDetailOpen} onOpenChange={setIsModuleDetailOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selectedModule?.titulo}</DialogTitle>
             <DialogDescription>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Dialog,
   DialogContent,
@@ -33,19 +32,14 @@ import {
   Leaf, 
   Plus,
   Clock,
-  User,
   Users,
-  MessageSquare,
   Save,
   Loader2,
   Trash2,
   BookOpen,
   ExternalLink,
   Video,
-  MapPin,
   Dumbbell,
-  Download,
-  Play,
   Settings,
   TrendingUp,
   BarChart3,
@@ -55,7 +49,7 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
 import { toast } from 'sonner';
-import { PatientFrontend, UnifiedPatient } from '@/types/patient';
+import { UnifiedPatient } from '@/types/patient';
 import { Session, SessionCreate, TipoSesion, SessionTypeOption } from '@/types/session';
 import { format } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
@@ -2665,7 +2659,7 @@ const PatientDetail = () => {
 
       {/* Exercise Detail Dialog */}
       <Dialog open={isExerciseDetailOpen} onOpenChange={setIsExerciseDetailOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selectedExerciseDetail?.titulo}</DialogTitle>
             <DialogDescription>

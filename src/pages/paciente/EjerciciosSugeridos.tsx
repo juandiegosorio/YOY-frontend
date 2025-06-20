@@ -73,13 +73,16 @@ export default function EjerciciosSugeridos() {
   const fetchUnifiedExercises = async () => {
     try {
       setLoadingUnifiedExercises(true);
-      if (!user?.id) return;
+      if (!user?.id) {
+        return;
+      }
       
       const unifiedData = await getUnifiedPatientExercises(user.id);
+      
       setUnifiedExercises(unifiedData);
       setExerciseError(null);
     } catch (err) {
-      console.error('Error fetching unified exercises:', err);
+      console.error('Error in fetchUnifiedExercises:', err);
       setExerciseError('Error al cargar los ejercicios');
     } finally {
       setLoadingUnifiedExercises(false);
@@ -141,40 +144,48 @@ export default function EjerciciosSugeridos() {
   }, [user?.id]);
 
   const handleExerciseCompletionChange = (exerciseId: number, completed: boolean, notes?: string) => {
-    const updateExercise = (exercise: PatientExerciseWithCompletion) => 
-      exercise.id === exerciseId 
-        ? { 
-            ...exercise, 
-            completado: completed,
-            fecha_completado: completed ? new Date().toISOString() : undefined,
-            notas_paciente: notes || undefined
-          }
-        : exercise;
-
     const updateUnifiedExercise = (exercise: UnifiedExercise) => 
       exercise.id === exerciseId 
         ? { 
             ...exercise, 
             completado: completed,
             fecha_completado: completed ? new Date().toISOString() : undefined,
-            notas_paciente: notes || undefined
+            notas_paciente: completed ? notes : undefined
           }
         : exercise;
 
-    // Update the individual exercises list
-    setExercises(prev => prev.map(updateExercise));
-    
-    // Update unified exercises list
+    // Update unified exercises list (this is what the UI displays)
     setUnifiedExercises(prev => prev.map(updateUnifiedExercise));
     
-    // Update module exercises if they're loaded
+    // Also update other states for consistency
+    setExercises(prev => prev.map(exercise => 
+      exercise.id === exerciseId 
+        ? { ...exercise, completado: completed, fecha_completado: completed ? new Date().toISOString() : undefined, notas_paciente: completed ? notes : undefined }
+        : exercise
+    ));
+    
+    // Update module exercises if loaded
     setModuleExercises(prev => {
       const updated = { ...prev };
       Object.keys(updated).forEach(moduleId => {
-        updated[Number(moduleId)] = updated[Number(moduleId)].map(updateExercise);
+        updated[Number(moduleId)] = updated[Number(moduleId)].map(exercise =>
+          exercise.id === exerciseId 
+            ? { ...exercise, completado: completed, fecha_completado: completed ? new Date().toISOString() : undefined, notas_paciente: completed ? notes : undefined }
+            : exercise
+        );
       });
       return updated;
     });
+    
+    // UPDATE SELECTED EXERCISE - ADD THIS:
+    if (selectedExercise && selectedExercise.id === exerciseId) {
+      setSelectedExercise({
+        ...selectedExercise,
+        completado: completed,
+        fecha_completado: completed ? new Date().toISOString() : undefined,
+        notas_paciente: completed ? notes : undefined
+      });
+    }
     
     // Refresh the module progress
     if (user?.id) {
@@ -504,7 +515,7 @@ export default function EjerciciosSugeridos() {
                   </CardContent>
                 </Card>
               </DialogTrigger>
-              <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
+              <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-3">
                     <BookOpen className="h-6 w-6 text-primary" />
@@ -1016,7 +1027,7 @@ export default function EjerciciosSugeridos() {
       {/* Exercise Detail Dialog */}
       <Dialog open={!!selectedExercise} onOpenChange={(open) => !open && setSelectedExercise(null)}>
         {selectedExercise && (
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-3">
                 <Dumbbell className="h-6 w-6 text-primary" />
@@ -1121,6 +1132,7 @@ export default function EjerciciosSugeridos() {
                 </h4>
                 {user?.id && (
                   <ExerciseCompletion
+                    key={`${selectedExercise.id}-${selectedExercise.completado}-${selectedExercise.fecha_completado}`}
                     exerciseId={selectedExercise.id}
                     exerciseTitle={selectedExercise.titulo}
                     patientId={user.id}

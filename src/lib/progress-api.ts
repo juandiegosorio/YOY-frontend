@@ -32,7 +32,15 @@ export const getPatientExerciseProgress = async (
 export const getUnifiedPatientExercises = async (
   pacienteId: string
 ): Promise<UnifiedExercise[]> => {
-  return apiGet(`/paciente-ejercicios/pacientes/${pacienteId}/ejercicios/unified`);
+  const url = `/paciente-ejercicios/pacientes/${pacienteId}/ejercicios/unified`;
+  
+  try {
+    const result = await apiGet<UnifiedExercise[]>(url);
+    return result;
+  } catch (error) {
+    console.error('API call failed:', error);
+    throw error;
+  }
 };
 
 export const getModuleProgress = async (
