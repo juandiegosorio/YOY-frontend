@@ -46,7 +46,12 @@ import {
   Dumbbell,
   Download,
   Play,
-  Settings
+  Settings,
+  TrendingUp,
+  BarChart3,
+  CheckCircle,
+  XCircle,
+  Filter
 } from 'lucide-react';
 import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
 import { toast } from 'sonner';
@@ -58,6 +63,9 @@ import VideoUpload, { VideoUploadRef } from '@/components/VideoUpload';
 import ExerciseFileUpload from '@/components/ExerciseFileUpload';
 import FilePreview from '@/components/FilePreview';
 import AIChat from '@/components/AIChat';
+import { UnifiedExercise } from '@/types/progress';
+import { getUnifiedPatientExercises } from '@/lib/progress-api';
+import { Progress } from '@/components/ui/progress';
 
 
 
@@ -180,6 +188,15 @@ const PatientDetail = () => {
   // AI Analysis state
   const [isGeneratingAnalysis, setIsGeneratingAnalysis] = useState(false);
   const [analysisPreview, setAnalysisPreview] = useState<string>("");
+
+  // Progress report state
+  const [unifiedExercises, setUnifiedExercises] = useState<UnifiedExercise[]>([]);
+  const [loadingProgress, setLoadingProgress] = useState(false);
+  const [progressFilter, setProgressFilter] = useState<'all' | 'completed' | 'pending'>('all');
+  const [progressSourceFilter, setProgressSourceFilter] = useState<'all' | 'individual' | 'modules'>('all');
+
+  // Exercises tab filtering state
+  const [exerciseFilter, setExerciseFilter] = useState<'all' | 'individual' | 'modules'>('all');
 
   // Helper function to get session type information for display
   const getSessionTypeInfo = (session: Session) => {
@@ -390,6 +407,7 @@ const PatientDetail = () => {
     const fetchData = async () => {
       await fetchPatientData();
       await fetchCustomSessionTypes();
+      await fetchPatientProgress();
     };
 
     fetchData();
@@ -622,6 +640,9 @@ const PatientDetail = () => {
       setIsAssignExerciseOpen(false);
       setSelectedExercise("");
 
+      // Refresh progress data
+      refreshPatientProgress();
+
       // Refresh exercises
       try {
         const exercisesData = await apiGet<PacienteEjercicio[]>(`/paciente-ejercicios/paciente/${id}`);
@@ -676,6 +697,9 @@ const PatientDetail = () => {
       setIsCreateExerciseOpen(false);
       setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
 
+      // Refresh progress data
+      refreshPatientProgress();
+
       // Refresh exercises
       try {
         const exercisesData = await apiGet<PacienteEjercicio[]>(`/paciente-ejercicios/paciente/${id}`);
@@ -722,6 +746,9 @@ const PatientDetail = () => {
       toast.success("Módulo asignado exitosamente");
       setIsAssignModuleOpen(false);
       setSelectedModule("");
+
+      // Refresh progress data
+      refreshPatientProgress();
 
       // Refresh modules
       try {
@@ -785,6 +812,9 @@ const PatientDetail = () => {
       setIsCreateModuleOpen(false);
       setNewModule({ titulo: "", descripcion: "" });
       setSelectedExercisesForModule([]);
+
+      // Refresh progress data
+      refreshPatientProgress();
 
       // Refresh modules
       try {
@@ -1046,6 +1076,36 @@ const PatientDetail = () => {
     }
   };
 
+  const fetchPatientProgress = async () => {
+    if (!id) return;
+    
+    setLoadingProgress(true);
+    try {
+      const progressData = await getUnifiedPatientExercises(id);
+      setUnifiedExercises(progressData);
+    } catch (error) {
+      console.error('Error fetching patient progress:', error);
+      toast.error('Error al cargar el progreso del paciente');
+    } finally {
+      setLoadingProgress(false);
+    }
+  };
+
+  const refreshPatientProgress = () => {
+    fetchPatientProgress();
+  };
+
+  // Get filtered exercises for the exercises tab
+  const getFilteredExercises = () => {
+    if (!unifiedExercises) return [];
+    
+    return unifiedExercises.filter(exercise => {
+      if (exerciseFilter === 'individual') return exercise.source === 'individual';
+      if (exerciseFilter === 'modules') return exercise.source === 'module';
+      return true;
+    });
+  };
+
   if (loading) {
     return (
       <div className="container mx-auto py-8">
@@ -1195,11 +1255,12 @@ const PatientDetail = () => {
 
       {/* Patient Tabs */}
       <Tabs defaultValue="sessions" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="sessions">Sesiones</TabsTrigger>
           <TabsTrigger value="new-session">Nueva Sesión</TabsTrigger>
           <TabsTrigger value="exercises">Ejercicios</TabsTrigger>
           <TabsTrigger value="modules">Módulos</TabsTrigger>
+          <TabsTrigger value="progress">Progreso</TabsTrigger>
           <TabsTrigger value="ai-chat">AI Chat</TabsTrigger>
         </TabsList>
         
@@ -1938,14 +1999,14 @@ const PatientDetail = () => {
           </div>
         </TabsContent>
         
-        {/* Exercises Tab */}
+        {/* Exercises Tab - Unified View */}
         <TabsContent value="exercises" className="mt-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center">
                   <FileText className="w-5 h-5 mr-2" />
-                  Ejercicios Asignados ({exercises?.length || 0})
+                  Todos los Ejercicios ({getFilteredExercises().length})
                 </div>
                 <div className="flex space-x-2">
                   <Button
@@ -1968,79 +2029,156 @@ const PatientDetail = () => {
                   </Button>
                 </div>
               </CardTitle>
+              
+              {/* Filter Buttons */}
+              <div className="flex items-center space-x-2 pt-4">
+                <div className="flex items-center space-x-1">
+                  <Filter className="w-4 h-4" />
+                  <span className="text-sm">Filtrar:</span>
+                </div>
+                <Button
+                  variant={exerciseFilter === 'all' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setExerciseFilter('all')}
+                >
+                  Todos ({unifiedExercises?.length || 0})
+                </Button>
+                <Button
+                  variant={exerciseFilter === 'individual' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setExerciseFilter('individual')}
+                >
+                  Individual ({unifiedExercises?.filter(ex => ex.source === 'individual').length || 0})
+                </Button>
+                <Button
+                  variant={exerciseFilter === 'modules' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setExerciseFilter('modules')}
+                >
+                  Módulos ({unifiedExercises?.filter(ex => ex.source === 'module').length || 0})
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
-              {!exercises || exercises.length === 0 ? (
+              {loadingProgress ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin mr-2" />
+                  <span>Cargando ejercicios...</span>
+                </div>
+              ) : getFilteredExercises().length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
-                  No hay ejercicios asignados para este paciente
+                  <Dumbbell className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p>No hay ejercicios {exerciseFilter === 'all' ? 'asignados' : exerciseFilter === 'individual' ? 'individuales' : 'de módulos'} para este paciente</p>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {exercises.map((exercise, index) => {
-                    console.log(`Rendering exercise ${index}:`, exercise);
-                    return (
-                      <div 
-                        key={exercise.id || index} 
-                        className="p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <div 
-                            className="flex-1 cursor-pointer"
-                            onClick={() => {
-                              setSelectedExerciseDetail(exercise);
-                              setIsExerciseDetailOpen(true);
-                            }}
-                          >
-                            <h4 className="font-medium">{exercise.titulo || 'Sin título'}</h4>
-                            <span className="text-sm text-gray-500">
-                              {exercise.asignado_en ? new Date(exercise.asignado_en).toLocaleDateString() : 'Sin fecha'}
-                            </span>
+                  {getFilteredExercises().map((exercise) => (
+                    <div 
+                      key={`${exercise.source}-${exercise.id}`} 
+                      className="p-4 border rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div 
+                          className="flex-1 cursor-pointer"
+                          onClick={() => {
+                            // Convert UnifiedExercise to Exercise for the detail modal
+                            const exerciseDetail: Exercise = {
+                              id: exercise.id,
+                              titulo: exercise.titulo,
+                              descripcion: exercise.descripcion,
+                              categoria: exercise.categoria,
+                              asignado_en: exercise.asignado_en,
+                              archivo_url: exercise.archivo_url,
+                              paciente_id: id,
+                              terapeuta_id: user?.id
+                            };
+                            setSelectedExerciseDetail(exerciseDetail);
+                            setIsExerciseDetailOpen(true);
+                          }}
+                        >
+                          <div className="flex items-center space-x-3 mb-2">
+                            <h4 className="font-medium">{exercise.titulo}</h4>
+                            <Badge 
+                              variant="outline" 
+                              className={
+                                exercise.source === 'individual' 
+                                  ? "bg-blue-50 text-blue-700" 
+                                  : "bg-green-50 text-green-700"
+                              }
+                            >
+                              {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
+                            </Badge>
+                            {exercise.completado && (
+                              <Badge variant="default" className="bg-green-100 text-green-800">
+                                ✓ Completado
+                              </Badge>
+                            )}
                           </div>
+                          
+                          {exercise.descripcion && (
+                            <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
+                          )}
+                          
+                          <div className="flex items-center space-x-4 text-xs text-gray-500">
+                            <span>
+                              Asignado: {new Date(exercise.asignado_en).toLocaleDateString()}
+                            </span>
+                            {exercise.completado && exercise.fecha_completado && (
+                              <span>
+                                Completado: {new Date(exercise.fecha_completado).toLocaleDateString()}
+                              </span>
+                            )}
+                            {exercise.categoria && (
+                              <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                                {exercise.categoria}
+                              </Badge>
+                            )}
+                          </div>
+                          
+                          {exercise.notas_paciente && (
+                            <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
+                              <span className="font-medium">Notas del paciente:</span> {exercise.notas_paciente}
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="flex items-center space-x-2">
+                          {exercise.completado ? (
+                            <CheckCircle className="w-5 h-5 text-green-600" />
+                          ) : (
+                            <XCircle className="w-5 h-5 text-orange-600" />
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={async (e) => {
                               e.stopPropagation();
                               try {
-                                await apiDelete(`/paciente-ejercicios/paciente/${patient.id}/ejercicio/${exercise.id}`);
+                                if (exercise.source === 'individual') {
+                                  await apiDelete(`/paciente-ejercicios/paciente/${patient.id}/ejercicio/${exercise.id}`);
+                                  toast.success("Ejercicio individual desasignado correctamente");
+                                } else {
+                                  // For module exercises, we need to unassign the entire module
+                                  await apiDelete(`/paciente-modulos/paciente/${patient.id}/modulo/${exercise.moduleId}`);
+                                  toast.success("Módulo desasignado correctamente");
+                                }
                                 
-                                // Remove from local state
-                                setExercises(exercises.filter(ex => ex.id !== exercise.id));
+                                // Refresh unified exercises data
+                                refreshPatientProgress();
                                 
-                                toast.success("Ejercicio desasignado correctamente");
                               } catch (error) {
                                 console.error('Error removing exercise assignment:', error);
-                                toast.error("Error al desasignar el ejercicio");
+                                toast.error("Error al desasignar");
                               }
                             }}
-                            title="Desasignar ejercicio"
+                            title={exercise.source === 'individual' ? "Desasignar ejercicio" : "Desasignar módulo completo"}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
-                        <div 
-                          className="cursor-pointer"
-                          onClick={() => {
-                            setSelectedExerciseDetail(exercise);
-                            setIsExerciseDetailOpen(true);
-                          }}
-                        >
-                          {exercise.descripcion && (
-                            <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
-                          )}
-                          {exercise.categoria && (
-                            <Badge variant="outline" className="mt-2">
-                              {exercise.categoria}
-                            </Badge>
-                          )}
-                          {/* Debug info */}
-                          <div className="text-xs text-gray-400 mt-2">
-                            ID: {exercise.id} | Paciente ID: {exercise.paciente_id}
-                          </div>
-                        </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>
@@ -2055,6 +2193,9 @@ const PatientDetail = () => {
                 <div className="flex items-center">
                   <BookOpen className="w-5 h-5 mr-2" />
                   Módulos Asignados ({modules?.length || 0})
+                  <Badge variant="outline" className="ml-2 text-xs bg-blue-50 text-blue-700">
+                    Ver ejercicios de módulos en la pestaña "Ejercicios"
+                  </Badge>
                 </div>
                 <div className="flex space-x-2">
                   <Button
@@ -2120,6 +2261,9 @@ const PatientDetail = () => {
                                 // Remove from local state
                                 setModules(modules.filter(m => m.id !== module.id));
                                 
+                                // Refresh unified exercises data
+                                refreshPatientProgress();
+                                
                                 toast.success("Módulo desasignado correctamente");
                               } catch (error) {
                                 console.error('Error removing module assignment:', error);
@@ -2154,6 +2298,358 @@ const PatientDetail = () => {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Progress Report Tab */}
+        <TabsContent value="progress" className="mt-6">
+          <div className="space-y-6">
+            {/* Progress Overview Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-2">
+                    <Dumbbell className="w-5 h-5 text-blue-600" />
+                    <div>
+                      <div className="text-2xl font-bold text-blue-600">
+                        {unifiedExercises?.length || 0}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        Total Ejercicios
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                    <div>
+                      <div className="text-2xl font-bold text-green-600">
+                        {unifiedExercises?.filter(ex => ex.completado).length || 0}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        Completados
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-2">
+                    <XCircle className="w-5 h-5 text-red-600" />
+                    <div>
+                      <div className="text-2xl font-bold text-red-600">
+                        {unifiedExercises?.filter(ex => !ex.completado).length || 0}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        Pendientes
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center space-x-2">
+                    <TrendingUp className="w-5 h-5 text-purple-600" />
+                    <div>
+                      <div className="text-2xl font-bold text-purple-600">
+                        {unifiedExercises?.length > 0 
+                          ? Math.round((unifiedExercises.filter(ex => ex.completado).length / unifiedExercises.length) * 100)
+                          : 0}%
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        Completado
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Progress Bar */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <BarChart3 className="w-5 h-5 mr-2" />
+                  Progreso General
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex justify-between text-sm mb-2">
+                      <span>Progreso de Ejercicios</span>
+                      <span>
+                        {unifiedExercises?.filter(ex => ex.completado).length || 0} de {unifiedExercises?.length || 0}
+                      </span>
+                    </div>
+                    <Progress 
+                      value={unifiedExercises?.length > 0 
+                        ? (unifiedExercises.filter(ex => ex.completado).length / unifiedExercises.length) * 100
+                        : 0
+                      } 
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Progress by Source */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Progreso por Fuente</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {/* Individual Exercises Progress */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-3 h-3 bg-blue-500 rounded"></div>
+                          <span className="text-sm font-medium">Ejercicios Individuales</span>
+                        </div>
+                        <span className="text-sm text-gray-600">
+                          {unifiedExercises?.filter(ex => ex.source === 'individual' && ex.completado).length || 0}/
+                          {unifiedExercises?.filter(ex => ex.source === 'individual').length || 0}
+                        </span>
+                      </div>
+                      <Progress 
+                        value={
+                          unifiedExercises?.filter(ex => ex.source === 'individual').length > 0
+                            ? (unifiedExercises.filter(ex => ex.source === 'individual' && ex.completado).length / 
+                               unifiedExercises.filter(ex => ex.source === 'individual').length) * 100
+                            : 0
+                        }
+                        className="w-full"
+                      />
+                    </div>
+
+                    {/* Module Exercises Progress */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-3 h-3 bg-green-500 rounded"></div>
+                          <span className="text-sm font-medium">Ejercicios de Módulos</span>
+                        </div>
+                        <span className="text-sm text-gray-600">
+                          {unifiedExercises?.filter(ex => ex.source === 'module' && ex.completado).length || 0}/
+                          {unifiedExercises?.filter(ex => ex.source === 'module').length || 0}
+                        </span>
+                      </div>
+                      <Progress 
+                        value={
+                          unifiedExercises?.filter(ex => ex.source === 'module').length > 0
+                            ? (unifiedExercises.filter(ex => ex.source === 'module' && ex.completado).length / 
+                               unifiedExercises.filter(ex => ex.source === 'module').length) * 100
+                            : 0
+                        }
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Recent Completions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Ejercicios Completados Recientes</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {unifiedExercises
+                      ?.filter(ex => ex.completado && ex.fecha_completado)
+                      .sort((a, b) => new Date(b.fecha_completado!).getTime() - new Date(a.fecha_completado!).getTime())
+                      .slice(0, 5)
+                      .map((exercise) => (
+                        <div key={`${exercise.source}-${exercise.id}`} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <div className="flex-1">
+                            <div className="font-medium text-sm">{exercise.titulo}</div>
+                            <div className="flex items-center space-x-2 mt-1">
+                              <Badge 
+                                variant="outline" 
+                                className={
+                                  exercise.source === 'individual' 
+                                    ? "bg-blue-50 text-blue-700" 
+                                    : "bg-green-50 text-green-700"
+                                }
+                              >
+                                {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
+                              </Badge>
+                              <span className="text-xs text-gray-500">
+                                {new Date(exercise.fecha_completado!).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </div>
+                          <CheckCircle className="w-5 h-5 text-green-600" />
+                        </div>
+                      )) ?? (
+                        <div className="text-center py-8 text-gray-500">
+                          <CheckCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                          <p>No hay ejercicios completados aún</p>
+                        </div>
+                      )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Detailed Exercise List */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <span>Lista Detallada de Ejercicios</span>
+                  <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1">
+                      <Filter className="w-4 h-4" />
+                      <span className="text-sm">Filtros:</span>
+                    </div>
+                    <Button
+                      variant={progressFilter === 'all' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressFilter('all')}
+                    >
+                      Todos ({unifiedExercises?.length || 0})
+                    </Button>
+                    <Button
+                      variant={progressFilter === 'completed' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressFilter('completed')}
+                    >
+                      Completados ({unifiedExercises?.filter(ex => ex.completado).length || 0})
+                    </Button>
+                    <Button
+                      variant={progressFilter === 'pending' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressFilter('pending')}
+                    >
+                      Pendientes ({unifiedExercises?.filter(ex => !ex.completado).length || 0})
+                    </Button>
+                  </div>
+                </CardTitle>
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-gray-600">Por fuente:</span>
+                  <Button
+                    variant={progressSourceFilter === 'all' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setProgressSourceFilter('all')}
+                  >
+                    Todos
+                  </Button>
+                  <Button
+                    variant={progressSourceFilter === 'individual' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setProgressSourceFilter('individual')}
+                  >
+                    Individual
+                  </Button>
+                  <Button
+                    variant={progressSourceFilter === 'modules' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setProgressSourceFilter('modules')}
+                  >
+                    Módulos
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {loadingProgress ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin mr-2" />
+                    <span>Cargando progreso...</span>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {unifiedExercises
+                      ?.filter(exercise => {
+                        if (progressFilter === 'completed') return exercise.completado;
+                        if (progressFilter === 'pending') return !exercise.completado;
+                        return true;
+                      })
+                      .filter(exercise => {
+                        if (progressSourceFilter === 'individual') return exercise.source === 'individual';
+                        if (progressSourceFilter === 'modules') return exercise.source === 'module';
+                        return true;
+                      })
+                      .map((exercise) => (
+                        <div key={`${exercise.source}-${exercise.id}`} className="border rounded-lg p-4">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-3 mb-2">
+                                <h3 className="font-medium">{exercise.titulo}</h3>
+                                <Badge 
+                                  variant="outline" 
+                                  className={
+                                    exercise.source === 'individual' 
+                                      ? "bg-blue-50 text-blue-700" 
+                                      : "bg-green-50 text-green-700"
+                                  }
+                                >
+                                  {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
+                                </Badge>
+                                <Badge 
+                                  variant={exercise.completado ? 'default' : 'secondary'}
+                                  className={exercise.completado ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}
+                                >
+                                  {exercise.completado ? 'Completado' : 'Pendiente'}
+                                </Badge>
+                              </div>
+                              
+                              {exercise.descripcion && (
+                                <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
+                              )}
+                              
+                              <div className="flex items-center space-x-4 text-xs text-gray-500">
+                                <span>
+                                  Asignado: {new Date(exercise.asignado_en).toLocaleDateString()}
+                                </span>
+                                {exercise.completado && exercise.fecha_completado && (
+                                  <span>
+                                    Completado: {new Date(exercise.fecha_completado).toLocaleDateString()}
+                                  </span>
+                                )}
+                                {exercise.categoria && (
+                                  <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                                    {exercise.categoria}
+                                  </Badge>
+                                )}
+                              </div>
+                              
+                              {exercise.notas_paciente && (
+                                <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
+                                  <span className="font-medium">Notas del paciente:</span> {exercise.notas_paciente}
+                                </div>
+                              )}
+                            </div>
+                            
+                            <div className="ml-4 flex items-center">
+                              {exercise.completado ? (
+                                <CheckCircle className="w-6 h-6 text-green-600" />
+                              ) : (
+                                <XCircle className="w-6 h-6 text-red-600" />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )) ?? (
+                        <div className="text-center py-8 text-gray-500">
+                          <Dumbbell className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                          <p>No hay ejercicios asignados</p>
+                        </div>
+                      )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         {/* AI Chat Tab */}

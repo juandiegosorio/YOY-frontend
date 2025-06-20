@@ -206,6 +206,30 @@ export const apiPut = async <T = unknown>(endpoint: string, data?: unknown): Pro
   return response.json() as Promise<T>;
 };
 
+// Convenience method for PATCH requests that returns parsed JSON
+export const apiPatch = async <T = unknown>(endpoint: string, data?: unknown): Promise<T> => {
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const response = await apiRequest(url, {
+    method: 'PATCH',
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  
+  if (!response.ok) {
+    let errorMessage = `HTTP error! status: ${response.status}`;
+    try {
+      const errorData = await response.json();
+      if (errorData.detail) {
+        errorMessage = errorData.detail;
+      }
+    } catch (e) {
+      errorMessage = response.statusText || errorMessage;
+    }
+    throw new Error(errorMessage);
+  }
+  
+  return response.json() as Promise<T>;
+};
+
 // Convenience method for DELETE requests that returns parsed JSON
 export const apiDelete = async <T = unknown>(endpoint: string): Promise<T> => {
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;

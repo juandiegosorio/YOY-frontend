@@ -54,7 +54,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PatientFrontend } from '@/types/patient';
+import { PatientFrontend, UnifiedPatient } from '@/types/patient';
 import ExerciseFileUpload from '@/components/ExerciseFileUpload';
 import FilePreview from '@/components/FilePreview';
 
@@ -140,7 +140,7 @@ const BancoEjercicios = () => {
   const [moduleExercises, setModuleExercises] = useState<ModuleExercise[]>([]);
 
   // State for patients and patient-exercise assignments
-  const [patients, setPatients] = useState<PatientFrontend[]>([]);
+  const [patients, setPatients] = useState<UnifiedPatient[]>([]);
   const [selectedPatients, setSelectedPatients] = useState<string[]>([]);
   const [exercisePatientAssignments, setExercisePatientAssignments] = useState<PacienteEjercicio[]>([]);
   const [modulePatientAssignments, setModulePatientAssignments] = useState<PacienteModulo[]>([]);
@@ -224,7 +224,7 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchPatients = async () => {
       try {
-        const data = (await apiGet("/pacientes/")) as unknown as PatientFrontend[];
+        const data = (await apiGet("/pacientes/unified")) as unknown as UnifiedPatient[];
         setPatients(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Error fetching patients:", error);
