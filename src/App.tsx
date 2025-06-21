@@ -15,6 +15,7 @@ import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
 import UnauthorizedPage from '@/pages/UnauthorizedPage';
 import NotFound from '@/pages/NotFound';
+import InvitedRegisterPage from './pages/auth/InvitedRegisterPage';
 
 // Layouts
 import TherapistLayout from '@/components/layouts/TherapistLayout';
@@ -64,6 +65,7 @@ const App: React.FC = () => {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
+              <Route path="/register/invited" element={<InvitedRegisterPage />} />
 
               {/* Therapist routes */}
               <Route

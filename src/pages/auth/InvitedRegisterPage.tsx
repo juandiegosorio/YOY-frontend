@@ -1,0 +1,354 @@
+import { useState, useEffect } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { createAuthFetchHeaders } from "@/lib/api";
+
+interface ValidationResponse {
+  valid: boolean;
+  email: string;
+  therapist_name: string;
+  message: string;
+}
+
+interface RegistrationData {
+  invitation_token: string;
+  nombre: string;
+  apellido: string;
+  edad: number | null;
+  estado_civil: string | null;
+  profesion_ocupacion: string | null;
+  nivel_escolaridad: string | null;
+  ha_hecho_terapia: boolean | null;
+  ha_hecho_psicodelicos: boolean | null;
+  ha_hecho_constelaciones: boolean | null;
+  propuesta_terapia: string | null;
+  password: string;
+}
+
+export default function InvitedRegisterPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const token = searchParams.get('token');
+
+  const [isValidToken, setIsValidToken] = useState(false);
+  const [isLoadingValidation, setIsLoadingValidation] = useState(true);
+  const [invitationDetails, setInvitationDetails] = useState<ValidationResponse | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [formData, setFormData] = useState<RegistrationData>({
+    invitation_token: token || '',
+    nombre: '',
+    apellido: '',
+    edad: null,
+    estado_civil: null,
+    profesion_ocupacion: null,
+    nivel_escolaridad: null,
+    ha_hecho_terapia: null,
+    ha_hecho_psicodelicos: null,
+    ha_hecho_constelaciones: null,
+    propuesta_terapia: null,
+    password: ''
+  });
+
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  useEffect(() => {
+    const validateToken = async () => {
+      if (!token) {
+        setIsLoadingValidation(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/invitations/validate/${token}`, {
+          method: 'GET',
+          headers: createAuthFetchHeaders(),
+        });
+
+        const data: ValidationResponse = await response.json();
+        setInvitationDetails(data);
+        setIsValidToken(data.valid);
+
+        if (!data.valid) {
+          toast.error("Invitación inválida", {
+            description: data.message
+          });
+        }
+      } catch (error) {
+        console.error('Error validating token:', error);
+        toast.error("Error al validar la invitación");
+        setIsValidToken(false);
+      } finally {
+        setIsLoadingValidation(false);
+      }
+    };
+
+    validateToken();
+  }, [token]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.nombre || !formData.apellido || !formData.password) {
+      toast.error("Por favor completa todos los campos requeridos");
+      return;
+    }
+
+    if (formData.password !== confirmPassword) {
+      toast.error("Las contraseñas no coinciden");
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      toast.error("La contraseña debe tener al menos 6 caracteres");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/invitations/register`, {
+        method: 'POST',
+        headers: createAuthFetchHeaders(),
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: 'Registration failed' }));
+        throw new Error(errorData.detail || 'Registration failed');
+      }
+
+      toast.success("¡Registro exitoso!", {
+        description: "Tu cuenta ha sido creada. Ahora puedes iniciar sesión."
+      });
+      
+      navigate('/login');
+    } catch (error) {
+      console.error('Registration error:', error);
+      toast.error("Error al registrarse", {
+        description: error instanceof Error ? error.message : "No se pudo completar el registro"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoadingValidation) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Card className="w-full max-w-md">
+          <CardContent className="p-6">
+            <div className="text-center">Validando invitación...</div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!isValidToken || !invitationDetails) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="text-center text-red-600">Invitación Inválida</CardTitle>
+            <CardDescription className="text-center">
+              {invitationDetails?.message || "La invitación no es válida o ha expirado."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button 
+              onClick={() => navigate('/')} 
+              className="w-full"
+            >
+              Ir al Inicio
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-2xl mx-auto">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-2xl font-bold text-center">
+              Registro de Paciente
+            </CardTitle>
+            <CardDescription className="text-center">
+              Has sido invitado(a) por <strong>{invitationDetails.therapist_name}</strong> a unirte a JOY.
+              <br />
+              Email: <strong>{invitationDetails.email}</strong>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Personal Information */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="nombre">Nombre *</Label>
+                  <Input
+                    id="nombre"
+                    value={formData.nombre}
+                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="apellido">Apellido *</Label>
+                  <Input
+                    id="apellido"
+                    value={formData.apellido}
+                    onChange={(e) => setFormData({ ...formData, apellido: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edad">Edad</Label>
+                  <Input
+                    id="edad"
+                    type="number"
+                    value={formData.edad || ''}
+                    onChange={(e) => setFormData({ ...formData, edad: e.target.value ? parseInt(e.target.value) : null })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="estado_civil">Estado Civil</Label>
+                <Select onValueChange={(value) => setFormData({ ...formData, estado_civil: value })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona tu estado civil" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="soltero">Soltero/a</SelectItem>
+                    <SelectItem value="casado">Casado/a</SelectItem>
+                    <SelectItem value="divorciado">Divorciado/a</SelectItem>
+                    <SelectItem value="viudo">Viudo/a</SelectItem>
+                    <SelectItem value="union_libre">Unión libre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="profesion">Profesión/Ocupación</Label>
+                <Input
+                  id="profesion"
+                  value={formData.profesion_ocupacion || ''}
+                  onChange={(e) => setFormData({ ...formData, profesion_ocupacion: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="escolaridad">Nivel de Escolaridad</Label>
+                <Select onValueChange={(value) => setFormData({ ...formData, nivel_escolaridad: value })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona tu nivel de escolaridad" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="primaria">Primaria</SelectItem>
+                    <SelectItem value="secundaria">Secundaria</SelectItem>
+                    <SelectItem value="preparatoria">Preparatoria</SelectItem>
+                    <SelectItem value="licenciatura">Licenciatura</SelectItem>
+                    <SelectItem value="maestria">Maestría</SelectItem>
+                    <SelectItem value="doctorado">Doctorado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Therapy History */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold">Historial Terapéutico</h3>
+                
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="ha_hecho_terapia"
+                    checked={formData.ha_hecho_terapia || false}
+                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_terapia: checked as boolean })}
+                  />
+                  <Label htmlFor="ha_hecho_terapia">¿Has hecho terapia anteriormente?</Label>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="ha_hecho_psicodelicos"
+                    checked={formData.ha_hecho_psicodelicos || false}
+                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_psicodelicos: checked as boolean })}
+                  />
+                  <Label htmlFor="ha_hecho_psicodelicos">¿Has tenido experiencias con psicodélicos?</Label>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="ha_hecho_constelaciones"
+                    checked={formData.ha_hecho_constelaciones || false}
+                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_constelaciones: checked as boolean })}
+                  />
+                  <Label htmlFor="ha_hecho_constelaciones">¿Has participado en constelaciones familiares?</Label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="propuesta_terapia">¿Qué esperas de la terapia?</Label>
+                <Textarea
+                  id="propuesta_terapia"
+                  value={formData.propuesta_terapia || ''}
+                  onChange={(e) => setFormData({ ...formData, propuesta_terapia: e.target.value })}
+                  placeholder="Describe brevemente qué esperas lograr con la terapia..."
+                />
+              </div>
+
+
+              {/* Password Section */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold">Contraseña</h3>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="password">Contraseña *</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    required
+                    minLength={6}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword">Confirmar Contraseña *</Label>
+                  <Input
+                    id="confirmPassword"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={6}
+                  />
+                </div>
+              </div>
+
+              <Button 
+                type="submit" 
+                className="w-full" 
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Registrando..." : "Completar Registro"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

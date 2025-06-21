@@ -224,7 +224,7 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchPatients = async () => {
       try {
-        const data = (await apiGet("/pacientes/unified")) as unknown as UnifiedPatient[];
+        const data = (await apiGet("/pacientes/")) as unknown as UnifiedPatient[];
         setPatients(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Error fetching patients:", error);

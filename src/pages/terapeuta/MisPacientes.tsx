@@ -10,7 +10,8 @@ import {
   Leaf,
   Eye,
   Copy,
-  CheckCircle
+  CheckCircle,
+  Mail
 } from "lucide-react";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Patient, PatientFrontend, UnifiedPatient, CreateUnifiedPatientRequest, PatientCreationResponse } from '@/types/patient';
+import InvitePatientModal from "@/components/InvitePatientModal";
 
 const MisPacientes = () => {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -86,6 +88,7 @@ const MisPacientes = () => {
     ha_hecho_constelaciones: null,
   });
   const [loading, setLoading] = useState(true);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -99,7 +102,7 @@ const MisPacientes = () => {
       console.log('[MisPacientes] fetchPatients: Attempting to fetch unified patients for therapist:', user.id);
       setLoading(true);
       try {
-        const data = await apiGet<UnifiedPatient[]>('/pacientes/unified');
+        const data = await apiGet<UnifiedPatient[]>('/pacientes/');
         
         console.log('[MisPacientes] fetchPatients: Response data:', data);
         
@@ -236,7 +239,7 @@ const MisPacientes = () => {
 
       console.log('[MisPacientes] Sending unified patient data to API:', unifiedPatientData);
       
-      const createdPatientResponse = await apiPost<PatientCreationResponse>('/pacientes/unified', unifiedPatientData);
+      const createdPatientResponse = await apiPost<PatientCreationResponse>('/pacientes/', unifiedPatientData);
       console.log('[MisPacientes] API Response:', createdPatientResponse);
       
       // Check if the response has the expected structure
@@ -427,7 +430,7 @@ const MisPacientes = () => {
     console.log('[refreshPatientsList] Refreshing patients list');
     setLoading(true);
     try {
-      const data = await apiGet<UnifiedPatient[]>('/pacientes/unified');
+      const data = await apiGet<UnifiedPatient[]>('/pacientes/');
       
       if (Array.isArray(data)) {
         console.log('[refreshPatientsList] Updated patients:', data);
@@ -445,6 +448,11 @@ const MisPacientes = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleInvitationSent = () => {
+    // Optionally refresh the patients list or show a success message
+    refreshPatientsList();
   };
 
   const renderPatientCard = (patient: UnifiedPatient) => (
@@ -538,6 +546,13 @@ const MisPacientes = () => {
         <Button onClick={() => setIsAddPatientOpen(true)}>
           <UserPlus className="mr-2 h-4 w-4" />
           Nuevo Paciente
+        </Button>
+        <Button 
+          onClick={() => setIsInviteModalOpen(true)}
+          className="flex items-center gap-2"
+        >
+          <Mail className="h-4 w-4" />
+          Invitar Paciente
         </Button>
       </div>
 
@@ -842,6 +857,12 @@ const MisPacientes = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InvitePatientModal
+        open={isInviteModalOpen}
+        onOpenChange={setIsInviteModalOpen}
+        onInvitationSent={handleInvitationSent}
+      />
     </div>
   );
 };

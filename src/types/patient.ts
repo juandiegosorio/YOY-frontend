@@ -98,3 +98,32 @@ export interface PatientCreationResponse {
 export interface CreatePatientRequest extends Omit<Patient, 'id' | 'fecha_creacion' | 'terapeuta_id' | 'tipo_servicio'> {
   // tipo_servicio removed - will be derived from sessions
 }
+
+export interface Invitation {
+  id: string;
+  email: string;
+  status: 'pending' | 'accepted' | 'expired' | 'cancelled';
+  created_at: string;
+  expires_at: string;
+  used_at?: string;
+}
+
+export interface InvitationCreate {
+  email: string;
+}
+
+export interface InvitationResponse {
+  id: string;
+  email: string;
+  status: string;
+  created_at: string;
+  expires_at: string;
+  message: string;
+}
+
+export interface ValidateInvitationResponse {
+  valid: boolean;
+  email: string;
+  therapist_name: string;
+  message: string;
+}
