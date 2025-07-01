@@ -26,7 +26,7 @@ export interface Session {
   paciente_id: string;
   terapeuta_id: string;
   fecha: string;
-  numero_sesion: number;
+  numero_sesion?: number; // Now optional - assigned by database
   created_at: string;
   video_url?: string;
   transcripcion?: string;
@@ -48,7 +48,7 @@ export interface SessionCreate {
   paciente_id: string;
   terapeuta_id: string;
   fecha: string;
-  numero_sesion: number;
+  numero_sesion?: number; // Now optional - assigned by database
   video_url?: string;
   transcripcion?: string;
   num_voces?: number;

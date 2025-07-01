@@ -322,3 +322,153 @@ export const formatDateForAPI = (dateString: string): string => {
   console.log('formatDateForAPI output (converted):', isoString);
   return isoString;
 };
+
+// ======================================
+// SESSION DRAFT TYPES & API FUNCTIONS
+// ======================================
+
+export interface DatosSesionBorrador {
+  titulo: string;
+  descripcion?: string;
+  tipo_sesion_id: string;
+  fecha: string;
+  numero_sesion?: number; // Now optional - assigned by database
+  num_voces?: number;
+  notas?: string;
+  temas_importantes?: string;
+  intencion?: string;
+  observaciones?: string;
+  campos_datos?: Record<string, any>;
+}
+
+export interface ArchivoVideoInfo {
+  video_url?: string;
+  upload_progress?: number;
+  upload_url?: string;
+  total_bytes?: number;
+  uploaded_bytes?: number;
+  estado_upload?: 'iniciando' | 'subiendo' | 'completado' | 'fallido' | 'borrador';
+  file_id?: string;
+  file_name?: string;
+}
+
+export interface SesionBorradorCreate {
+  paciente_id: string;
+  datos_sesion: DatosSesionBorrador;
+  archivo_video_info?: ArchivoVideoInfo;
+}
+
+export interface SesionBorradorUpdate {
+  datos_sesion: DatosSesionBorrador;
+  archivo_video_info?: ArchivoVideoInfo;
+}
+
+export interface ProgresoResponse {
+  draft_id: string;
+  estado: EstadoBorradorSesion;
+  progreso: number;
+  mensaje_error?: string;
+  trabajo_actual?: string;
+  archivo_video_info?: ArchivoVideoInfo;
+  // Flattened fields for form population
+  titulo?: string;
+  descripcion?: string;
+  tipo_sesion_id?: string;
+  fecha?: string;
+  numero_sesion?: number;
+  num_voces?: number;
+  notas?: string;
+  temas_importantes?: string;
+  intencion?: string;
+  observaciones?: string;
+  campos_datos?: Record<string, any>;
+  created_at?: string;
+}
+
+export interface BorradorListResponse {
+  borradores: ProgresoResponse[];
+  total: number;
+}
+
+export type EstadoBorradorSesion = 
+  | "borrador"
+  | "procesando"
+  | "subiendo_video"
+  | "transcribiendo"
+  | "guardando"
+  | "completado"
+  | "fallido"
+  | "cancelado";
+
+// Session Draft API Functions
+export const createSessionDraft = async (draftData: SesionBorradorCreate): Promise<ProgresoResponse> => {
+  return apiPost<ProgresoResponse>('/sesiones-asincronas/drafts', draftData);
+};
+
+export const updateSessionDraft = async (draftId: string, draftData: SesionBorradorUpdate): Promise<ProgresoResponse> => {
+  return apiPut<ProgresoResponse>(`/sesiones-asincronas/drafts/${draftId}`, draftData);
+};
+
+export const getPatientDrafts = async (patientId: string): Promise<BorradorListResponse> => {
+  return apiGet<BorradorListResponse>(`/sesiones-asincronas/drafts/paciente/${patientId}`);
+};
+
+export const getProcessingProgress = async (draftId: string): Promise<ProgresoResponse> => {
+  return apiGet<ProgresoResponse>(`/sesiones-asincronas/progress/${draftId}`);
+};
+
+export const cancelSessionDraft = async (draftId: string): Promise<{ message: string }> => {
+  return apiDelete<{ message: string }>(`/sesiones-asincronas/drafts/${draftId}`);
+};
+
+export const startAsyncProcessing = async (draftId: string, file: File): Promise<{ message: string }> => {
+  return apiPost<{ message: string }>(`/sesiones-asincronas/start-processing/${draftId}`, { file });
+};
+
+export const getResumeUploadInfo = async (draftId: string): Promise<{
+  draft_id: string;
+  can_resume: boolean;
+  upload_url?: string;
+  uploaded_bytes: number;
+  total_bytes: number;
+  estado_upload: string;
+}> => {
+  return apiGet(`/sesiones-asincronas/drafts/${draftId}/resume-upload`);
+};
+
+// Helper functions for draft status management
+export const getProgressStatusMessage = (estado: EstadoBorradorSesion, progreso: number): string => {
+  switch (estado) {
+    case 'borrador':
+      return 'Borrador guardado';
+    case 'procesando':
+      return 'Iniciando procesamiento...';
+    case 'subiendo_video':
+      return 'Subiendo video a Google Drive...';
+    case 'transcribiendo':
+      return 'Generando transcripción...';
+    case 'guardando':
+      return 'Guardando sesión...';
+    case 'completado':
+      return 'Procesamiento completado';
+    case 'fallido':
+      return 'Error en el procesamiento';
+    case 'cancelado':
+      return 'Procesamiento cancelado';
+    default:
+      return `Procesando... ${progreso}%`;
+  }
+};
+
+export const getProgressColorClass = (estado: EstadoBorradorSesion): string => {
+  switch (estado) {
+    case 'completado':
+      return 'text-green-600';
+    case 'fallido':
+      return 'text-red-600';
+    case 'cancelado':
+      return 'text-gray-600';
+    default:
+      return 'text-blue-600';
+  }
+};

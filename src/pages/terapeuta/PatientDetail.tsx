@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -45,9 +45,16 @@ import {
   BarChart3,
   CheckCircle,
   XCircle,
-  Filter
+  Filter,
+  X
 } from 'lucide-react';
-import { apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment } from '@/lib/api';
+import { 
+  apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment,
+  // Async session processing imports
+  SesionBorradorCreate, ProgresoResponse, BorradorListResponse, EstadoBorradorSesion,
+  createSessionDraft, getPatientDrafts, getProcessingProgress, startAsyncProcessing, cancelSessionDraft,
+  getProgressStatusMessage, getProgressColorClass, updateSessionDraft
+} from '@/lib/api';
 import { toast } from 'sonner';
 import { UnifiedPatient } from '@/types/patient';
 import { Session, SessionCreate, TipoSesion, SessionTypeOption } from '@/types/session';
@@ -159,7 +166,7 @@ const PatientDetail = () => {
   const [sessionFormLoading, setSessionFormLoading] = useState(false);
   const [sessionType, setSessionType] = useState<SessionType>("psicoterapia");
   const [fecha, setFecha] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [numeroSesion, setNumeroSesion] = useState<number>(1);
+
 
   // General session fields
   const [notas, setNotas] = useState("");
@@ -191,6 +198,78 @@ const PatientDetail = () => {
 
   // Exercises tab filtering state
   const [exerciseFilter, setExerciseFilter] = useState<'all' | 'individual' | 'modules'>('all');
+
+  // ======================================
+  // ASYNCHRONOUS SESSION DRAFT STATE
+  // ======================================
+  const [sessionDrafts, setSessionDrafts] = useState<ProgresoResponse[]>([]);
+  const [isDraftsLoading, setIsDraftsLoading] = useState(false);
+  const [currentDraftId, setCurrentDraftId] = useState<string | null>(null);
+  const [loadingSessionTypes, setLoadingSessionTypes] = useState(true);
+  const [asyncSessionTitle, setAsyncSessionTitle] = useState('');
+  const [asyncSessionDescription, setAsyncSessionDescription] = useState('');
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [lastSaveTime, setLastSaveTime] = useState<Date | null>(null);
+  const [isLoadingDraft, setIsLoadingDraft] = useState(false);
+  
+  // Store the last saved state to compare for changes
+  const lastSavedState = useRef<any>(null);
+
+  // Create a memoized object representing the current form state
+  const currentFormState = useMemo(() => ({
+    asyncSessionTitle,
+    asyncSessionDescription,
+    fecha,
+    numSpeakers,
+    notas,
+    temasImportantes,
+    intencion,
+    observaciones,
+    dynamicFieldsData,
+    videoUrl,
+    transcriptPreview,
+    analysisPreview,
+    sessionType
+  }), [
+    asyncSessionTitle, asyncSessionDescription, fecha, numSpeakers,
+    notas, temasImportantes, intencion, observaciones,
+    dynamicFieldsData, videoUrl, transcriptPreview, analysisPreview, sessionType
+  ]);
+
+  // Optimized deep comparison function for form state objects
+  const deepEqual = (obj1: any, obj2: any): boolean => {
+    if (obj1 === obj2) return true;
+    if (obj1 == null || obj2 == null) return false;
+    if (typeof obj1 !== 'object' || typeof obj2 !== 'object') return obj1 === obj2;
+
+    const keys1 = Object.keys(obj1);
+    const keys2 = Object.keys(obj2);
+
+    if (keys1.length !== keys2.length) return false;
+
+    // Quick check for common form fields (optimization for our use case)
+    const quickCheckFields = ['asyncSessionTitle', 'asyncSessionDescription', 'fecha', 'numSpeakers', 'notas', 'sessionType'];
+    for (const field of quickCheckFields) {
+      if (obj1[field] !== obj2[field]) return false;
+    }
+
+    // Full comparison for remaining fields
+    for (let key of keys1) {
+      if (quickCheckFields.includes(key)) continue; // Already checked
+      if (!keys2.includes(key)) return false;
+      if (!deepEqual(obj1[key], obj2[key])) return false;
+    }
+
+    return true;
+  };
+
+  // Check if form state has actually changed
+  const hasFormChanged = () => {
+    if (!lastSavedState.current) {
+      return true; // First save
+    }
+    return !deepEqual(currentFormState, lastSavedState.current);
+  };
 
   // Helper function to get session type information for display
   const getSessionTypeInfo = (session: Session) => {
@@ -234,26 +313,7 @@ const PatientDetail = () => {
     toast.error(`Error al subir el video: ${error}`);
   };
 
-  // Fetch sessions for a patient and calculate next session number
-  const fetchNextSessionNumber = async (patientId: string) => {
-    try {
-      const sessionsData = await apiGet(`/sesiones/paciente/${patientId}`);
-      
-      if (Array.isArray(sessionsData) && sessionsData.length > 0) {
-        // Sessions are ordered by date (desc), so the first one is the most recent
-        // Find the highest session number
-        const maxSessionNumber = Math.max(...sessionsData.map(session => session.numero_sesion || 0));
-        setNumeroSesion(maxSessionNumber + 1);
-      } else {
-        // No sessions found, start with session 1
-        setNumeroSesion(1);
-      }
-    } catch (error) {
-      console.error("Error calculating next session number:", error);
-      // On error, default to session 1
-      setNumeroSesion(1);
-    }
-  };
+
 
   // Reset all form fields
   const resetAllFields = () => {
@@ -283,11 +343,6 @@ const PatientDetail = () => {
     if (videoUploadRef.current) {
       videoUploadRef.current.resetUpload();
     }
-
-    // Recalculate session number
-    if (id) {
-      fetchNextSessionNumber(id);
-    }
   };
 
   useEffect(() => {
@@ -304,18 +359,9 @@ const PatientDetail = () => {
         try {
           const sessionsData = await apiGet<Session[]>(`/sesiones/paciente/${id}`);
           setSessions(Array.isArray(sessionsData) ? sessionsData : []);
-          
-          // Calculate next session number
-          if (Array.isArray(sessionsData) && sessionsData.length > 0) {
-            const maxSessionNumber = Math.max(...sessionsData.map(session => session.numero_sesion || 0));
-            setNumeroSesion(maxSessionNumber + 1);
-          } else {
-            setNumeroSesion(1);
-          }
         } catch (sessionError) {
           console.log('No sessions endpoint available, using mock data');
           setSessions([]);
-          setNumeroSesion(1);
         }
 
         // Try to fetch assigned exercises - handle 404 gracefully
@@ -534,7 +580,6 @@ const PatientDetail = () => {
         paciente_id: patient.id,
         terapeuta_id: user?.id || 'unknown',
         fecha: formatDateForAPI(fecha),
-        numero_sesion: numeroSesion,
         video_url: videoUrl || undefined,
         transcripcion: transcriptPreview || undefined,
         num_voces: numSpeakers,
@@ -573,17 +618,17 @@ const PatientDetail = () => {
       
       if (videoUrl && transcriptPreview) {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada con transcripción.`,
+          description: `Sesión ${sessionTypeName} para ${patientName} ha sido guardada con transcripción.`,
           duration: 4000,
         });
       } else if (videoUrl) {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada con video.`,
+          description: `Sesión ${sessionTypeName} para ${patientName} ha sido guardada con video.`,
           duration: 4000,
         });
       } else {
         toast.success(`¡Sesión guardada exitosamente!`, {
-          description: `Sesión ${sessionTypeName} #${numeroSesion} para ${patientName} ha sido guardada correctamente.`,
+          description: `Sesión ${sessionTypeName} para ${patientName} ha sido guardada correctamente.`,
           duration: 4000,
         });
       }
@@ -969,6 +1014,8 @@ const PatientDetail = () => {
       setCustomSessionTypes(response);
     } catch (error) {
       console.error('Error fetching custom session types:', error);
+    } finally {
+      setLoadingSessionTypes(false);
     }
   };
 
@@ -1040,7 +1087,6 @@ const PatientDetail = () => {
       // Create a temporary session data object for analysis
       const sessionData = {
         tipo_sesion: sessionType,
-        numero_sesion: numeroSesion,
         fecha: fecha,
         transcripcion: transcriptPreview,
         notas,
@@ -1098,6 +1144,423 @@ const PatientDetail = () => {
       if (exerciseFilter === 'modules') return exercise.source === 'module';
       return true;
     });
+  };
+
+  // ======================================
+  // ASYNCHRONOUS SESSION DRAFT FUNCTIONS
+  // ======================================
+  
+  // Fetch session drafts for the current patient
+  const fetchSessionDrafts = async () => {
+    if (!patient?.id) return;
+    
+    setIsDraftsLoading(true);
+    try {
+      const response = await getPatientDrafts(patient.id);
+      setSessionDrafts(response.borradores);
+    } catch (error) {
+      console.error('Error fetching session drafts:', error);
+      toast.error('Error al cargar borradores de sesión');
+    } finally {
+      setIsDraftsLoading(false);
+    }
+  };
+  // Fixed createInitialDraft - sets currentDraftId immediately and creates proper initial state
+  const createInitialDraft = async (selectedSessionType: SessionType) => {
+    if (!patient?.id || !user?.id || currentDraftId || isSavingDraft) return;
+
+    const availableTypes = getAvailableSessionTypes();
+    const matchingType = availableTypes.find(type => type.value === selectedSessionType);
+    if (!matchingType) return;
+
+    setIsSavingDraft(true);
+    try {
+      const draftData = {
+        titulo: asyncSessionTitle || `Nueva Sesión - ${new Date(fecha).toLocaleDateString()}`,
+        descripcion: asyncSessionDescription || '',
+        tipo_sesion_id: selectedSessionType,
+        fecha: formatDateForAPI(fecha),
+        num_voces: numSpeakers,
+        notas: notas,
+        temas_importantes: temasImportantes,
+        intencion: intencion,
+        observaciones: observaciones,
+        campos_datos: dynamicFieldsData
+      };
+
+      const response = await createSessionDraft({
+        paciente_id: patient.id,
+        datos_sesion: draftData,
+        archivo_video_info: {} // Initialize empty video info
+      });
+      
+      // Set currentDraftId immediately to enable auto-save
+      setCurrentDraftId(response.draft_id);
+      
+      // Store the initial saved state
+      lastSavedState.current = { ...currentFormState };
+      setLastSaveTime(new Date());
+      
+      // Add the new draft to the list without refetching
+      const newDraft: ProgresoResponse = {
+        draft_id: response.draft_id,
+        titulo: draftData.titulo,
+        descripcion: draftData.descripcion,
+        estado: 'borrador',
+        progreso: 0,
+        tipo_sesion_id: draftData.tipo_sesion_id,
+        fecha: draftData.fecha,
+        num_voces: draftData.num_voces,
+        notas: draftData.notas,
+        temas_importantes: draftData.temas_importantes,
+        intencion: draftData.intencion,
+        observaciones: draftData.observaciones,
+        campos_datos: draftData.campos_datos
+      };
+      setSessionDrafts(prevDrafts => [newDraft, ...prevDrafts]);
+    } catch (error) {
+      console.error('Error creating initial draft:', error);
+      // Fail silently on network errors to prevent UI disruption
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+  // Fixed saveOrUpdateDraft - handles comprehensive data including video info
+  const saveOrUpdateDraft = async () => {
+    if (loadingSessionTypes || !patient?.id || !user?.id) return;
+
+    // Only save if we have a current draft (created when session type was selected)
+    if (!currentDraftId) return;
+
+    const availableTypes = getAvailableSessionTypes();
+    const matchingType = availableTypes.find(type => type.value === sessionType);
+    if (!matchingType) return;
+
+    setIsSavingDraft(true);
+    try {
+      const draftData = {
+        titulo: asyncSessionTitle || `Nueva Sesión - ${new Date(fecha).toLocaleDateString()}`,
+        descripcion: asyncSessionDescription || '',
+        tipo_sesion_id: sessionType,
+        fecha: formatDateForAPI(fecha),
+        num_voces: numSpeakers,
+        notas: notas,
+        temas_importantes: temasImportantes,
+        intencion: intencion,
+        observaciones: observaciones,
+        campos_datos: dynamicFieldsData,
+        // Include video/transcript data if available
+        video_url: videoUrl || undefined,
+        transcripcion: transcriptPreview || undefined,
+        analisis_ia: analysisPreview || undefined
+      };
+
+      // Prepare video upload info for resumable uploads
+      const archivoVideoInfo = {
+        video_url: videoUrl || undefined,
+        upload_progress: undefined, // Will be populated by video upload component
+        upload_url: undefined, // Will be populated by resumable upload
+        total_bytes: undefined,
+        uploaded_bytes: undefined,
+        estado_upload: videoUrl ? ('completado' as const) : ('borrador' as const)
+      };
+
+      // Always update existing draft
+      await updateSessionDraft(currentDraftId, { 
+        datos_sesion: draftData,
+        archivo_video_info: archivoVideoInfo
+      });
+      
+      // Update the last saved state to prevent unnecessary saves
+      lastSavedState.current = { ...currentFormState };
+      setLastSaveTime(new Date());
+      // Don't refetch drafts on every save - they don't change from auto-saves
+    } catch (error) {
+      console.error('Error saving draft:', error);
+      // Re-throw error so auto-save can handle it appropriately
+      throw error;
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+
+  // Optimized handleSelectDraft - fast loading with protection against multiple calls
+  const handleSelectDraft = async (draft: ProgresoResponse) => {
+    // Validate draft ID
+    if (!draft.draft_id) {
+      console.error('Invalid draft ID:', draft);
+      toast.error('Error: ID de borrador inválido');
+      return;
+    }
+    
+    // Early return if already selected or currently loading
+    if (currentDraftId === draft.draft_id) {
+      console.log('📋 Draft already selected, skipping');
+      return;
+    }
+    
+    if (isLoadingDraft) {
+      console.log('📋 Already loading a draft, skipping');
+      return;
+    }
+    
+    console.log('🔍 Selecting draft:', draft.draft_id);
+    setIsLoadingDraft(true);
+    
+    try {
+      // Only save current draft if it has actual changes
+      if (currentDraftId && currentDraftId !== draft.draft_id && hasFormChanged()) {
+        try {
+          console.log('💾 Saving current draft before switching');
+          await saveOrUpdateDraft();
+        } catch (error) {
+          console.warn('Could not save current draft before switching:', error);
+          // Continue with loading the new draft even if saving the old one failed
+        }
+      }
+      
+      // Set current draft ID immediately to prevent multiple loads
+      setCurrentDraftId(draft.draft_id);
+      
+      // Load draft data into form - batch state updates for better performance
+      const availableTypes = getAvailableSessionTypes();
+      const sessionTypeOption = draft.tipo_sesion_id ? 
+        availableTypes.find(type => type.value === draft.tipo_sesion_id) : null;
+      
+      // Batch all state updates together
+      setAsyncSessionTitle(draft.titulo || '');
+      setAsyncSessionDescription(draft.descripcion || '');
+      setSessionType(draft.tipo_sesion_id || 'psicoterapia');
+      setFecha(draft.fecha ? draft.fecha.split('T')[0] : format(new Date(), "yyyy-MM-dd"));
+      setNumSpeakers(draft.num_voces || 2);
+      setNotas(draft.notas || '');
+      setTemasImportantes(draft.temas_importantes || '');
+      setIntencion(draft.intencion || '');
+      setObservaciones(draft.observaciones || '');
+      setDynamicFieldsData(draft.campos_datos || {});
+      
+      // Set session type specific data
+      if (sessionTypeOption?.isCustom) {
+        setSelectedSessionType(sessionTypeOption.tipoSesion || null);
+      } else {
+        setSelectedSessionType(null);
+      }
+      
+      // TODO: Load video upload state from archivo_video_info when video upload is integrated
+      // if (draft.archivo_video_info) {
+      //   // Resume video upload if in progress
+      //   handleResumeVideoUpload(draft.archivo_video_info);
+      // }
+      
+      // Store the loaded state as the last saved state to prevent immediate auto-save
+      // Use a more reliable method without setTimeout
+      const newFormState = {
+        asyncSessionTitle: draft.titulo || '',
+        asyncSessionDescription: draft.descripcion || '',
+        fecha: draft.fecha ? draft.fecha.split('T')[0] : format(new Date(), "yyyy-MM-dd"),
+        numSpeakers: draft.num_voces || 2,
+        notas: draft.notas || '',
+        temasImportantes: draft.temas_importantes || '',
+        intencion: draft.intencion || '',
+        observaciones: draft.observaciones || '',
+        dynamicFieldsData: draft.campos_datos || {},
+        videoUrl: '', // Reset for draft loading
+        transcriptPreview: '',
+        analysisPreview: '',
+        sessionType: draft.tipo_sesion_id || 'psicoterapia'
+      };
+      lastSavedState.current = newFormState;
+      
+      toast.success('Borrador cargado correctamente');
+      console.log('✅ Draft loaded successfully:', draft.draft_id);
+    } catch (error) {
+      console.error('Error selecting draft:', error);
+      toast.error('Error al cargar el borrador');
+      setCurrentDraftId(null);
+    } finally {
+      setIsLoadingDraft(false);
+    }
+  };
+
+  // Handle creating a new session (clearing current draft)
+  const handleNewSession = () => {
+    setCurrentDraftId(null);
+    resetAllFields();
+    setAsyncSessionTitle('');
+    setAsyncSessionDescription('');
+    
+    // Reset the saved state
+    lastSavedState.current = null;
+    
+    toast.info('Nuevo formulario de sesión iniciado');
+  };
+
+  // Cancel and delete a draft
+  const handleCancelDraft = async (draftId: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent draft selection
+    
+    // Defensive check for valid draft ID
+    if (!draftId || draftId === 'undefined') {
+      console.error('Invalid draft ID:', draftId);
+      toast.error('Error: ID de borrador inválido');
+      return;
+    }
+    
+    // Don't allow deletion while loading a draft
+    if (isLoadingDraft) {
+      toast.info('Espera a que termine de cargar el borrador actual');
+      return;
+    }
+    
+    try {
+      await cancelSessionDraft(draftId);
+      
+      // If cancelling the current draft, reset form
+      if (currentDraftId === draftId) {
+        setCurrentDraftId(null);
+        resetAllFields();
+        setAsyncSessionTitle('');
+        setAsyncSessionDescription('');
+        // Reset the saved state
+        lastSavedState.current = null;
+      }
+      
+      // Remove from local state instead of refetching
+      setSessionDrafts(prevDrafts => prevDrafts.filter(d => d.draft_id !== draftId));
+      toast.success('Borrador eliminado correctamente');
+    } catch (error) {
+      console.error('Error cancelling draft:', error);
+      toast.error('Error al eliminar borrador');
+    }
+  };
+
+  // Auto-save with change detection - only saves when form data actually changes
+  useEffect(() => {
+    // Don't auto-save if we're still loading session types, no draft exists, or currently loading a draft
+    if (loadingSessionTypes || !currentDraftId || isSavingDraft || isLoadingDraft) {
+      return;
+    }
+
+    // Only save if form data has actually changed
+    if (!hasFormChanged()) {
+      return;
+    }
+
+    // Debounced auto-save - triggers 2 seconds after last change (increased for better performance)
+    const timeout = setTimeout(async () => {
+      // Double-check conditions before saving
+      if (!currentDraftId || isSavingDraft || isLoadingDraft) {
+        return;
+      }
+
+      console.log('🔄 Auto-saving draft (changes detected):', currentDraftId);
+      try {
+        await saveOrUpdateDraft();
+      } catch (error) {
+        console.error('Auto-save failed:', error);
+        // If we get a 500 error, the draft might not exist anymore
+        if (error instanceof Error && error.message.includes('500')) {
+          console.warn('Draft appears to not exist, clearing currentDraftId');
+          setCurrentDraftId(null);
+          toast.error('El borrador ya no existe. Creando uno nuevo...');
+        }
+      }
+    }, 2000); // Increased debounce time for better performance
+
+    return () => clearTimeout(timeout);
+  }, [currentFormState, loadingSessionTypes, currentDraftId, isSavingDraft, isLoadingDraft]);
+
+  // Fetch drafts when patient changes
+  useEffect(() => {
+    if (patient?.id) {
+      fetchSessionDrafts();
+    }
+  }, [patient?.id]);
+
+  // Progress polling for active drafts
+  useEffect(() => {
+    // Don't poll if currentDraftId doesn't exist (no active draft)
+    if (!currentDraftId || sessionDrafts.length === 0) return;
+    
+    const pollActiveInProgress = async () => {
+      const activeDrafts = sessionDrafts.filter(draft => 
+        draft.draft_id && // Add validation for draft_id
+        !['completado', 'fallido', 'cancelado'].includes(draft.estado)
+      );
+      
+      if (activeDrafts.length === 0) return;
+      
+      try {
+        const progressUpdates = await Promise.all(
+          activeDrafts.map(async (draft) => {
+            try {
+              return await getProcessingProgress(draft.draft_id);
+            } catch (error) {
+              console.error(`Error fetching progress for draft ${draft.draft_id}:`, error);
+              // If this is the current draft and we get a 500 error, clear it
+              if (draft.draft_id === currentDraftId && error instanceof Error && error.message.includes('500')) {
+                console.warn('Current draft no longer exists, clearing currentDraftId');
+                setCurrentDraftId(null);
+                toast.error('El borrador actual ya no existe');
+              }
+              return null;
+            }
+          })
+        );
+        
+        // Filter out null results and update session drafts with new progress
+        const validUpdates = progressUpdates.filter(update => update !== null);
+        if (validUpdates.length > 0) {
+          setSessionDrafts(prevDrafts => 
+            prevDrafts.map(draft => {
+              const update = validUpdates.find(p => p && p.draft_id === draft.draft_id);
+              return update ? { ...draft, ...update } : draft;
+            })
+          );
+        }
+      } catch (error) {
+        console.error('Error polling draft progress:', error);
+      }
+    };
+
+    // Only set up polling if we have valid drafts and a current draft ID
+    if (currentDraftId && sessionDrafts.some(draft => draft.draft_id && !['completado', 'fallido', 'cancelado'].includes(draft.estado))) {
+      const interval = setInterval(pollActiveInProgress, 3000);
+      return () => clearInterval(interval);
+    }
+  }, [sessionDrafts, currentDraftId]);
+
+  // Update handleCreateSession to delete draft on success
+  const handleCreateSessionWithDraftCleanup = async () => {
+    const originalCreateSession = handleCreateSession;
+    
+    try {
+      await originalCreateSession();
+      
+      // If session creation was successful and we have a current draft, delete it
+      if (currentDraftId) {
+        try {
+          await cancelSessionDraft(currentDraftId);
+          setCurrentDraftId(null);
+          // Remove draft from local state instead of refetching
+          setSessionDrafts(prevDrafts => prevDrafts.filter(d => d.draft_id !== currentDraftId));
+        } catch (error) {
+          console.error('Error deleting draft after session creation:', error);
+          // Don't show error to user since session was created successfully
+        }
+      }
+      
+      // Reset all fields including draft-specific ones
+      resetAllFields();
+      setAsyncSessionTitle('');
+      setAsyncSessionDescription('');
+      
+      // Reset the saved state since we're starting fresh
+      lastSavedState.current = null;
+    } catch (error) {
+      // Error already handled in original function
+      throw error;
+    }
   };
 
   if (loading) {
@@ -1572,15 +2035,164 @@ const PatientDetail = () => {
 
         {/* New Session Tab */}
         <TabsContent value="new-session" className="mt-6">
-          <div className="space-y-6">
-            {/* Session Details */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Plus className="w-5 h-5 mr-2" />
-                  Crear Nueva Sesión para {patient.nombre} {patient.apellido}
-                </CardTitle>
-              </CardHeader>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left Column: Session Drafts List */}
+            <div className="lg:col-span-1">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center">
+                      <Clock className="w-5 h-5 mr-2" />
+                      Sesiones en Procesamiento
+                    </CardTitle>
+                    {currentDraftId && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleNewSession}
+                        className="text-green-600 hover:text-green-700 border-green-200 hover:border-green-300"
+                      >
+                        <Plus className="w-4 h-4 mr-1" />
+                        Nueva
+                      </Button>
+                    )}
+                  </div>
+                  <CardDescription>
+                    Borradores de sesiones guardados automáticamente
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {isDraftsLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                      <span className="ml-2">Cargando borradores...</span>
+                    </div>
+                  ) : sessionDrafts.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <Clock className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                      <p className="text-sm">No hay sesiones en procesamiento</p>
+                      <p className="text-xs text-gray-400 mt-1">Comienza a escribir para crear un borrador automáticamente</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {sessionDrafts.map((draft) => {
+                        // Debug logging for draft structure
+                        if (!draft.draft_id) {
+                          console.warn('Draft missing draft_id:', draft);
+                        }
+                        
+                        return (
+                          <div
+                            key={draft.draft_id || `draft-${Math.random()}`}
+                            onClick={() => {
+                              // Debounce rapid clicks and prevent loading when disabled
+                              if (!isLoadingDraft && currentDraftId !== draft.draft_id) {
+                                handleSelectDraft(draft);
+                              }
+                            }}
+                            className={`p-4 border rounded-lg transition-all relative ${
+                              isLoadingDraft 
+                                ? 'cursor-wait opacity-60 pointer-events-none'
+                                : currentDraftId === draft.draft_id 
+                                ? 'ring-2 ring-blue-500 bg-blue-100 border-blue-300 shadow-md cursor-pointer'
+                                : draft.estado === 'completado' 
+                                ? 'bg-green-50 border-green-200 hover:bg-green-100 cursor-pointer' 
+                                : draft.estado === 'fallido'
+                                ? 'bg-red-50 border-red-200 hover:bg-red-100 cursor-pointer'
+                                : draft.estado === 'cancelado'
+                                ? 'bg-gray-50 border-gray-200 hover:bg-gray-100 cursor-pointer'
+                                : 'bg-white border-gray-200 hover:bg-gray-50 cursor-pointer'
+                            }`}
+                          >
+                          {currentDraftId === draft.draft_id && (
+                            <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"></div>
+                          )}
+                          {isLoadingDraft && currentDraftId === draft.draft_id && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-75 rounded-lg">
+                              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                            </div>
+                          )}
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-medium text-sm truncate">
+                                {draft.titulo || `Nueva Sesión`}
+                              </h4>
+                              <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                                {draft.descripcion || 'Sin descripción'}
+                              </p>
+                              <div className="flex items-center mt-2 space-x-2">
+                                <div className="flex items-center">
+                                  {draft.estado === 'completado' && (
+                                    <CheckCircle className="w-4 h-4 text-green-600" />
+                                  )}
+                                  {draft.estado === 'fallido' && (
+                                    <XCircle className="w-4 h-4 text-red-600" />
+                                  )}
+                                  {!['completado', 'fallido', 'cancelado'].includes(draft.estado) && (
+                                    <Clock className="w-4 h-4 text-blue-600" />
+                                  )}
+                                </div>
+                                <span className={`text-xs ${getProgressColorClass(draft.estado)}`}>
+                                  {getProgressStatusMessage(draft.estado, draft.progreso)}
+                                </span>
+                              </div>
+                              {draft.progreso > 0 && draft.progreso < 100 && !['completado', 'fallido'].includes(draft.estado) && (
+                                <div className="mt-2">
+                                  <Progress value={draft.progreso} className="h-1" />
+                                </div>
+                              )}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => handleCancelDraft(draft.draft_id, e)}
+                              className="ml-2 p-1 h-auto w-auto hover:bg-red-100 hover:text-red-600"
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  
+                  {/* Draft Save Status */}
+                  {(isSavingDraft || lastSaveTime) && (
+                    <div className="mt-4 pt-4 border-t">
+                      <div className="flex items-center text-xs text-gray-500">
+                        {isSavingDraft ? (
+                          <>
+                            <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                            Guardando borrador...
+                          </>
+                        ) : lastSaveTime ? (
+                          <>
+                            <CheckCircle className="w-3 h-3 mr-1 text-green-500" />
+                            Guardado: {lastSaveTime.toLocaleTimeString()}
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right Column: Session Form */}
+            <div className="lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Plus className="w-5 h-5 mr-2" />
+                    {currentDraftId ? 'Editando Borrador' : 'Crear Nueva Sesión'} para {patient.nombre} {patient.apellido}
+                  </CardTitle>
+                  {currentDraftId && (
+                    <CardDescription>
+                      Los cambios se guardan automáticamente cada segundo
+                    </CardDescription>
+                  )}
+                </CardHeader>
               <CardContent>
                 <div className="space-y-4">
                   <div>
@@ -1594,19 +2206,30 @@ const PatientDetail = () => {
                     />
                   </div>
 
+
+
                   <div>
-                    <Label htmlFor="sessionNumber">Número de Sesión</Label>
+                    <Label htmlFor="sessionTitle">Título de la Sesión</Label>
                     <Input
-                      type="number"
-                      id="sessionNumber"
-                      value={numeroSesion}
-                      readOnly
+                      type="text"
+                      id="sessionTitle"
+                      value={asyncSessionTitle}
+                      onChange={(e) => setAsyncSessionTitle(e.target.value)}
+                      placeholder="Título descriptivo de la sesión..."
                       disabled={sessionFormLoading}
-                      className="bg-gray-50 cursor-not-allowed"
                     />
-                    <p className="text-sm text-gray-600 mt-1">
-                      El número de sesión se asigna automáticamente
-                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="sessionDescription">Descripción</Label>
+                    <Textarea
+                      id="sessionDescription"
+                      value={asyncSessionDescription}
+                      onChange={(e) => setAsyncSessionDescription(e.target.value)}
+                      placeholder="Descripción breve de la sesión..."
+                      disabled={sessionFormLoading}
+                      rows={2}
+                    />
                   </div>
 
                   <div>
@@ -1615,6 +2238,9 @@ const PatientDetail = () => {
                       value={sessionType}
                       onValueChange={(value: SessionType) => {
                         setSessionType(value);
+                        // Create initial draft when session type is selected
+                        createInitialDraft(value);
+                        
                         // Check if this is a custom session type
                         const sessionTypeOption = getAvailableSessionTypes().find(type => type.value === value);
                         if (sessionTypeOption?.isCustom) {
@@ -1730,19 +2356,92 @@ const PatientDetail = () => {
               </CardContent>
             </Card>
 
-            {/* Session Type Specific Fields */}
-            <Card>
-              <CardContent className="pt-6">
-                {selectedSessionType ? (
-                  // Custom session type fields
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">{selectedSessionType.nombre}</h3>
-                    {selectedSessionType.descripcion && (
-                      <p className="text-gray-600">{selectedSessionType.descripcion}</p>
+            {/* Action Buttons */}
+            <div className="flex gap-3 mt-6">
+              {currentDraftId && (
+                <Button
+                  variant="outline"
+                  onClick={handleNewSession}
+                  disabled={sessionFormLoading}
+                  className="flex-1"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nueva Sesión
+                </Button>
+              )}
+              
+              <Button
+                className="flex-1"
+                onClick={handleCreateSessionWithDraftCleanup}
+                disabled={sessionFormLoading || isVideoUploading || isTranscriptLoading || !sessionType}
+              >
+                {sessionFormLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Guardando...
+                  </>
+                ) : isVideoUploading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Subiendo video...
+                  </>
+                ) : isTranscriptLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Generando transcripción...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-2" />
+                    {currentDraftId ? 'Finalizar y Guardar Sesión' : 'Guardar Sesión'}
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Save Status and Draft Info */}
+            {currentDraftId && (
+              <div className="mt-3 text-sm text-gray-600 bg-blue-50 p-3 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    {isSavingDraft ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Guardando borrador...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 text-green-600" />
+                        <span>
+                          Último guardado: {lastSaveTime ? new Date(lastSaveTime).toLocaleTimeString() : 'Nunca'}
+                        </span>
+                      </>
                     )}
-                    
+                  </div>
+                  <span className="text-xs">
+                    ID: {currentDraftId.slice(0, 8)}...
+                  </span>
+                </div>
+              </div>
+            )}
+            </div>
+
+            {/* Session Type Specific Fields */}
+            {selectedSessionType && (
+              <Card className="mt-6">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Settings className="w-5 h-5 mr-2" />
+                    Campos Específicos: {selectedSessionType.nombre}
+                  </CardTitle>
+                  {selectedSessionType.descripcion && (
+                    <CardDescription>{selectedSessionType.descripcion}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
                     {selectedSessionType.campos.map((campo, index) => (
-                      <div key={index}>
+                      <div key={`${campo.nombre}-${index}`}>
                         <Label htmlFor={`dynamic-${campo.nombre}`}>
                           {campo.nombre}
                           {campo.requerido && <span className="text-red-500 ml-1">*</span>}
@@ -1830,32 +2529,20 @@ const PatientDetail = () => {
                       </div>
                     ))}
                   </div>
-                ) : customSessionTypes.length === 0 ? (
-                  // No session types available
-                  <div className="text-center py-8">
-                    <div className="text-gray-500 mb-4">
-                      <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                      <h3 className="text-lg font-medium">No hay tipos de sesiones disponibles</h3>
-                      <p className="text-sm">Crea tipos de sesiones personalizados desde el menú "Tipos de Sesiones" para poder crear nuevas sesiones.</p>
-                    </div>
-                  </div>
-                ) : (
-                  // Show message to select a session type
-                  <div className="text-center py-8">
-                    <div className="text-gray-500 mb-4">
-                      <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                      <h3 className="text-lg font-medium">Selecciona un tipo de sesión</h3>
-                      <p className="text-sm">Elige un tipo de sesión del menú desplegable de arriba para continuar.</p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Video Upload Section */}
-            <Card>
+            <Card className="mt-6">
               <CardHeader>
-                <CardTitle>Video de la Sesión (Opcional)</CardTitle>
+                <CardTitle className="flex items-center">
+                  <Video className="w-5 h-5 mr-2" />
+                  Video de la Sesión (Opcional)
+                </CardTitle>
+                <CardDescription>
+                  Sube un video para transcripción automática y análisis con IA
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
@@ -1863,7 +2550,6 @@ const PatientDetail = () => {
                     ref={videoUploadRef}
                     patientName={`${patient.nombre} ${patient.apellido}`}
                     sessionDate={fecha}
-                    sessionNumber={numeroSesion}
                     sessionType={sessionType}
                     numSpeakers={numSpeakers}
                     onUploadStart={handleVideoUploadStart}
@@ -1874,8 +2560,9 @@ const PatientDetail = () => {
                   
                   {/* Video Upload Status */}
                   {videoUrl && (
-                    <div className="text-sm text-green-600">
-                      ✓ Video subido correctamente
+                    <div className="flex items-center space-x-2 text-sm text-green-600">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Video subido correctamente</span>
                     </div>
                   )}
                   
@@ -1962,34 +2649,6 @@ const PatientDetail = () => {
                 </div>
               </CardContent>
             </Card>
-
-            <Button
-              className="w-full"
-              onClick={handleCreateSession}
-              disabled={sessionFormLoading || isVideoUploading || isTranscriptLoading}
-            >
-              {sessionFormLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Guardando...
-                </>
-              ) : isVideoUploading ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Subiendo video...
-                </>
-              ) : isTranscriptLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Generando transcripción...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4 mr-2" />
-                  Guardar Sesión
-                </>
-              )}
-            </Button>
           </div>
         </TabsContent>
         
@@ -2083,8 +2742,8 @@ const PatientDetail = () => {
                               categoria: exercise.categoria,
                               asignado_en: exercise.asignado_en,
                               archivo_url: exercise.archivo_url,
-                              paciente_id: id,
-                              terapeuta_id: user?.id
+                              paciente_id: id || '',
+                              terapeuta_id: user?.id || ''
                             };
                             setSelectedExerciseDetail(exerciseDetail);
                             setIsExerciseDetailOpen(true);
