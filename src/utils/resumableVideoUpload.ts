@@ -16,7 +16,7 @@ export interface VideoUploadOptions {
 }
 
 export interface VideoUploadState {
-  estado: 'iniciando' | 'subiendo' | 'transcribiendo' | 'completado' | 'fallido';
+  estado: 'iniciando' | 'subiendo' | 'completado' | 'fallido';
   progress: number;
   uploadedBytes: number;
   totalBytes: number;
@@ -123,7 +123,7 @@ export class ResumableVideoUploadService {
         throw new Error(uploadResult.error || 'Upload failed');
       }
 
-      // Upload completed successfully
+      // Upload completed successfully - save video URL and file ID to draft
       const completedVideoInfo: ArchivoVideoInfo = {
         estado_upload: 'completado',
         total_bytes: file.size,
@@ -146,9 +146,7 @@ export class ResumableVideoUploadService {
       };
 
       onStateChange?.(completedState);
-
-      // Start transcription
-      await this.startTranscription(draftId, uploadResult.fileUrl!, numSpeakers);
+      toast.success('Video subido correctamente a Google Drive');
 
       return completedState;
 
@@ -210,6 +208,26 @@ export class ResumableVideoUploadService {
       fileId: videoInfo.file_id,
       error: 'Resume upload not yet implemented'
     };
+  }
+
+  /**
+   * Check if video is already uploaded for a draft
+   */
+  static isVideoUploaded(videoInfo?: ArchivoVideoInfo): boolean {
+    return !!(videoInfo?.estado_upload === 'completado' && videoInfo?.video_url && videoInfo?.file_id);
+  }
+
+  /**
+   * Get video information from draft
+   */
+  static getVideoInfo(videoInfo?: ArchivoVideoInfo): { videoUrl?: string; fileId?: string } | null {
+    if (this.isVideoUploaded(videoInfo)) {
+      return {
+        videoUrl: videoInfo!.video_url,
+        fileId: videoInfo!.file_id
+      };
+    }
+    return null;
   }
 
   /**
@@ -314,35 +332,145 @@ export class ResumableVideoUploadService {
   }
 
   /**
-   * Start transcription process
+   * Update draft with video URL and file ID when upload completes
    */
-  private static async startTranscription(
+  static async updateDraftWithVideoInfo(
     draftId: string,
     videoUrl: string,
-    numSpeakers: number
+    fileId: string
   ): Promise<void> {
     try {
-      // Update draft state to transcribing
-      const transcribingVideoInfo: ArchivoVideoInfo = {
+      const { getProcessingProgress, updateSessionDraft } = await import('@/lib/api');
+      const currentDraft = await getProcessingProgress(draftId);
+      
+      // Preserve current video info and add new video data
+      const currentVideoInfo = currentDraft.archivo_video_info || {};
+      const updatedVideoInfo: ArchivoVideoInfo = {
+        ...currentVideoInfo,
+        video_url: videoUrl,
+        file_id: fileId,
         estado_upload: 'completado',
-        video_url: videoUrl
+        upload_progress: 100
+      };
+      
+      // Build datos_sesion from current draft (preserve existing data)
+      const datosSesion = {
+        titulo: currentDraft.titulo || '',
+        descripcion: currentDraft.descripcion || '',
+        tipo_sesion_id: currentDraft.tipo_sesion_id || '',
+        fecha: currentDraft.fecha || '',
+        numero_sesion: currentDraft.numero_sesion || 1,
+        num_voces: currentDraft.num_voces || 2,
+        notas: currentDraft.notas || '',
+        temas_importantes: currentDraft.temas_importantes || '',
+        intencion: currentDraft.intencion || '',
+        observaciones: currentDraft.observaciones || '',
+        campos_datos: currentDraft.campos_datos || {}
       };
 
-      await this.updateDraftVideoInfo(draftId, transcribingVideoInfo);
+      await updateSessionDraft(draftId, {
+        datos_sesion: datosSesion,
+        archivo_video_info: updatedVideoInfo
+      });
+    } catch (error) {
+      console.error('Failed to update draft with video info:', error);
+      throw error; // Re-throw to let caller handle the error
+    }
+  }
 
-      // TODO: Call transcription API
-      // await apiPost('/ai-agent/transcribe-with-drive-url-enhanced', {
-      //   drive_url: videoUrl,
-      //   num_speakers: numSpeakers,
-      //   draft_id: draftId
-      // });
+  /**
+   * Update draft with transcript and analysis information
+   */
+  static async updateDraftWithTranscriptAndAnalysis(
+    draftId: string,
+    transcript?: string,
+    scriptText?: string,
+    analysis?: string
+  ): Promise<void> {
+    try {
+      const { getProcessingProgress, updateSessionDraft } = await import('@/lib/api');
+      const currentDraft = await getProcessingProgress(draftId);
+      
+      // Preserve current video info and add transcript/analysis
+      const currentVideoInfo = currentDraft.archivo_video_info || {};
+      const updatedVideoInfo: ArchivoVideoInfo = {
+        ...currentVideoInfo,
+        ...(transcript && { transcript }),
+        ...(scriptText && { script_text: scriptText }),
+        ...(analysis && { analisis_ia: analysis })
+      };
+      
+      // Build datos_sesion from current draft
+      const datosSesion = {
+        titulo: currentDraft.titulo || '',
+        descripcion: currentDraft.descripcion || '',
+        tipo_sesion_id: currentDraft.tipo_sesion_id || '',
+        fecha: currentDraft.fecha || '',
+        numero_sesion: currentDraft.numero_sesion || 1,
+        num_voces: currentDraft.num_voces || 2,
+        notas: currentDraft.notas || '',
+        temas_importantes: currentDraft.temas_importantes || '',
+        intencion: currentDraft.intencion || '',
+        observaciones: currentDraft.observaciones || '',
+        campos_datos: currentDraft.campos_datos || {}
+      };
+      
+      await updateSessionDraft(draftId, {
+        datos_sesion: datosSesion,
+        archivo_video_info: updatedVideoInfo
+      });
+    } catch (error) {
+      console.error('Failed to update draft with transcript/analysis:', error);
+      throw error; // Re-throw to let caller handle the error
+    }
+  }
 
-      console.log('Transcription started for:', { draftId, videoUrl, numSpeakers });
-      toast.success('Video subido correctamente. Iniciando transcripción...');
+  /**
+   * Get transcript and analysis from video info
+   */
+  static getTranscriptAndAnalysis(videoInfo?: ArchivoVideoInfo): { 
+    transcript?: string; 
+    scriptText?: string; 
+    analysis?: string; 
+  } {
+    if (!videoInfo) return {};
+    
+    return {
+      transcript: videoInfo.transcript,
+      scriptText: videoInfo.script_text,
+      analysis: videoInfo.analisis_ia
+    };
+  }
+
+  /**
+   * Start transcription for an already uploaded video
+   */
+  static async startTranscription(
+    draftId: string,
+    videoUrl: string,
+    fileId: string,
+    numSpeakers: number = 2
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      // This would call the new backend endpoint for transcription
+      const { apiPost } = await import('@/lib/api');
+      
+      const formData = new FormData();
+      formData.append('draft_id', draftId);
+      formData.append('video_url', videoUrl);
+      formData.append('file_id', fileId);
+      formData.append('num_voces', numSpeakers.toString());
+      
+      await apiPost('/sesiones/transcribe-draft-video', formData);
+      
+      toast.success('Transcripción iniciada correctamente');
+      return { success: true };
       
     } catch (error) {
       console.error('Failed to start transcription:', error);
-      toast.error('Video subido pero falló la transcripción');
+      const errorMessage = error instanceof Error ? error.message : 'Error al iniciar transcripción';
+      toast.error(errorMessage);
+      return { success: false, error: errorMessage };
     }
   }
 }

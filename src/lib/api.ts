@@ -350,6 +350,9 @@ export interface ArchivoVideoInfo {
   estado_upload?: 'iniciando' | 'subiendo' | 'completado' | 'fallido' | 'borrador';
   file_id?: string;
   file_name?: string;
+  transcript?: string;  // Generated transcript
+  script_text?: string;  // Formatted script with speaker diarization
+  analisis_ia?: string;  // AI-generated analysis
 }
 
 export interface SesionBorradorCreate {

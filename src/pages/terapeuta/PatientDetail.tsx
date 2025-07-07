@@ -287,13 +287,52 @@ const PatientDetail = () => {
     setIsVideoUploading(true);
   };
 
+  // Handler for when video upload completes (before transcription)
+  const handleVideoUploaded = async (uploadedVideoUrl: string, fileId: string) => {
+    setVideoUrl(uploadedVideoUrl);
+    
+    // Save video URL to draft immediately when upload completes
+    if (currentDraftId) {
+      try {
+        const { ResumableVideoUploadService } = await import('@/utils/resumableVideoUpload');
+        await ResumableVideoUploadService.updateDraftWithVideoInfo(
+          currentDraftId,
+          uploadedVideoUrl,
+          fileId
+        );
+        console.log('✅ Video URL saved to draft:', currentDraftId);
+      } catch (error) {
+        console.error('❌ Failed to save video URL to draft:', error);
+        // Don't show error to user since video URL is still available in UI
+      }
+    }
+  };
+
   const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
     
     if (transcript) {
       // Use script_text for database storage if available, otherwise fall back to plain transcript
-      setTranscriptPreview(scriptText || transcript);
+      const finalTranscript = scriptText || transcript;
+      setTranscriptPreview(finalTranscript);
+      
+      // Save transcript to draft if we have a current draft
+      if (currentDraftId) {
+        try {
+          const { ResumableVideoUploadService } = await import('@/utils/resumableVideoUpload');
+          await ResumableVideoUploadService.updateDraftWithTranscriptAndAnalysis(
+            currentDraftId,
+            transcript,
+            scriptText
+          );
+          console.log('✅ Transcript saved to draft:', currentDraftId);
+        } catch (error) {
+          console.error('❌ Failed to save transcript to draft:', error);
+          // Don't show error to user since transcript is still available in UI
+        }
+      }
+      
       // Note: scriptSegments are available but we're not storing them separately
       // The scriptText contains the formatted script with speaker diarization
       toast.success("Video subido y transcripción con diarización generada correctamente", {
@@ -1100,6 +1139,24 @@ const PatientDetail = () => {
       
       if (response.analysis) {
         setAnalysisPreview(response.analysis);
+        
+        // Save analysis to draft if we have a current draft
+        if (currentDraftId) {
+          try {
+            const { ResumableVideoUploadService } = await import('@/utils/resumableVideoUpload');
+            await ResumableVideoUploadService.updateDraftWithTranscriptAndAnalysis(
+              currentDraftId,
+              undefined, // transcript - keep existing
+              undefined, // scriptText - keep existing  
+              response.analysis
+            );
+            console.log('✅ Analysis saved to draft:', currentDraftId);
+          } catch (error) {
+            console.error('❌ Failed to save analysis to draft:', error);
+            // Don't show error to user since analysis is still available in UI
+          }
+        }
+        
         toast.success("Análisis generado exitosamente", {
           description: "Revisa el análisis antes de guardar la sesión.",
           duration: 4000,
@@ -1238,6 +1295,10 @@ const PatientDetail = () => {
 
     setIsSavingDraft(true);
     try {
+      // Get current draft to preserve existing video info
+      const { getProcessingProgress } = await import('@/lib/api');
+      const currentDraft = await getProcessingProgress(currentDraftId);
+      
       const draftData = {
         titulo: asyncSessionTitle || `Nueva Sesión - ${new Date(fecha).toLocaleDateString()}`,
         descripcion: asyncSessionDescription || '',
@@ -1255,20 +1316,24 @@ const PatientDetail = () => {
         analisis_ia: analysisPreview || undefined
       };
 
-      // Prepare video upload info for resumable uploads
-      const archivoVideoInfo = {
-        video_url: videoUrl || undefined,
-        upload_progress: undefined, // Will be populated by video upload component
-        upload_url: undefined, // Will be populated by resumable upload
-        total_bytes: undefined,
-        uploaded_bytes: undefined,
-        estado_upload: videoUrl ? ('completado' as const) : ('borrador' as const)
+      // Preserve existing video info from database, don't overwrite it
+      const existingVideoInfo = currentDraft.archivo_video_info || {};
+      
+      // Only update basic video info if we have video URL but no existing complete info
+      const preservedVideoInfo = {
+        ...existingVideoInfo, // Keep all existing video info
+        // Only add basic info if video exists but no existing video info
+        ...(videoUrl && !existingVideoInfo.video_url ? {
+          video_url: videoUrl,
+          estado_upload: 'completado' as const,
+          upload_progress: 100
+        } : {})
       };
 
       // Always update existing draft
       await updateSessionDraft(currentDraftId, { 
         datos_sesion: draftData,
-        archivo_video_info: archivoVideoInfo
+        archivo_video_info: preservedVideoInfo
       });
       
       // Update the last saved state to prevent unnecessary saves
@@ -1339,6 +1404,31 @@ const PatientDetail = () => {
       setObservaciones(draft.observaciones || '');
       setDynamicFieldsData(draft.campos_datos || {});
       
+      // Load video/transcript/analysis from archivo_video_info
+      if (draft.archivo_video_info) {
+        const { ResumableVideoUploadService } = await import('@/utils/resumableVideoUpload');
+        const videoInfo = ResumableVideoUploadService.getVideoInfo(draft.archivo_video_info);
+        const transcriptInfo = ResumableVideoUploadService.getTranscriptAndAnalysis(draft.archivo_video_info);
+        
+        if (videoInfo?.videoUrl) {
+          setVideoUrl(videoInfo.videoUrl);
+        }
+        
+        if (transcriptInfo.scriptText || transcriptInfo.transcript) {
+          setTranscriptPreview(transcriptInfo.scriptText || transcriptInfo.transcript || '');
+        }
+        
+        if (transcriptInfo.analysis) {
+          setAnalysisPreview(transcriptInfo.analysis);
+        }
+        
+        console.log('✅ Loaded video/transcript/analysis from draft:', {
+          hasVideo: !!videoInfo?.videoUrl,
+          hasTranscript: !!(transcriptInfo.scriptText || transcriptInfo.transcript),
+          hasAnalysis: !!transcriptInfo.analysis
+        });
+      }
+      
       // Set session type specific data
       if (sessionTypeOption?.isCustom) {
         setSelectedSessionType(sessionTypeOption.tipoSesion || null);
@@ -1354,6 +1444,11 @@ const PatientDetail = () => {
       
       // Store the loaded state as the last saved state to prevent immediate auto-save
       // Use a more reliable method without setTimeout
+      const transcriptInfo = draft.archivo_video_info ? 
+        (await import('@/utils/resumableVideoUpload')).ResumableVideoUploadService.getTranscriptAndAnalysis(draft.archivo_video_info) : {};
+      const videoInfo = draft.archivo_video_info ? 
+        (await import('@/utils/resumableVideoUpload')).ResumableVideoUploadService.getVideoInfo(draft.archivo_video_info) : null;
+        
       const newFormState = {
         asyncSessionTitle: draft.titulo || '',
         asyncSessionDescription: draft.descripcion || '',
@@ -1364,9 +1459,9 @@ const PatientDetail = () => {
         intencion: draft.intencion || '',
         observaciones: draft.observaciones || '',
         dynamicFieldsData: draft.campos_datos || {},
-        videoUrl: '', // Reset for draft loading
-        transcriptPreview: '',
-        analysisPreview: '',
+        videoUrl: videoInfo?.videoUrl || '',
+        transcriptPreview: transcriptInfo.scriptText || transcriptInfo.transcript || '',
+        analysisPreview: transcriptInfo.analysis || '',
         sessionType: draft.tipo_sesion_id || 'psicoterapia'
       };
       lastSavedState.current = newFormState;
@@ -2481,9 +2576,13 @@ const PatientDetail = () => {
                     sessionType={sessionType}
                     numSpeakers={numSpeakers}
                     onUploadStart={handleVideoUploadStart}
+                    onVideoUploaded={handleVideoUploaded}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
                     disabled={sessionFormLoading}
+                    existingVideoUrl={videoUrl || undefined}
+                    existingTranscript={transcriptPreview || undefined}
+                    existingAnalysis={analysisPreview || undefined}
                   />
                   
                   {/* Video Upload Status */}
