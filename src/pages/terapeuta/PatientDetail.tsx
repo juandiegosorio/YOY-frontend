@@ -2196,43 +2196,6 @@ const PatientDetail = () => {
               <CardContent>
                 <div className="space-y-4">
                   <div>
-                    <Label htmlFor="date">Fecha</Label>
-                    <Input
-                      type="date"
-                      id="date"
-                      value={fecha}
-                      onChange={(e) => setFecha(e.target.value)}
-                      disabled={sessionFormLoading}
-                    />
-                  </div>
-
-
-
-                  <div>
-                    <Label htmlFor="sessionTitle">Título de la Sesión</Label>
-                    <Input
-                      type="text"
-                      id="sessionTitle"
-                      value={asyncSessionTitle}
-                      onChange={(e) => setAsyncSessionTitle(e.target.value)}
-                      placeholder="Título descriptivo de la sesión..."
-                      disabled={sessionFormLoading}
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="sessionDescription">Descripción</Label>
-                    <Textarea
-                      id="sessionDescription"
-                      value={asyncSessionDescription}
-                      onChange={(e) => setAsyncSessionDescription(e.target.value)}
-                      placeholder="Descripción breve de la sesión..."
-                      disabled={sessionFormLoading}
-                      rows={2}
-                    />
-                  </div>
-
-                  <div>
                     <Label htmlFor="sessionType">Tipo de Sesión</Label>
                     <Select
                       value={sessionType}
@@ -2264,6 +2227,41 @@ const PatientDetail = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="date">Fecha</Label>
+                    <Input
+                      type="date"
+                      id="date"
+                      value={fecha}
+                      onChange={(e) => setFecha(e.target.value)}
+                      disabled={sessionFormLoading}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="sessionTitle">Título de la Sesión</Label>
+                    <Input
+                      type="text"
+                      id="sessionTitle"
+                      value={asyncSessionTitle}
+                      onChange={(e) => setAsyncSessionTitle(e.target.value)}
+                      placeholder="Título descriptivo de la sesión..."
+                      disabled={sessionFormLoading}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="sessionDescription">Descripción</Label>
+                    <Textarea
+                      id="sessionDescription"
+                      value={asyncSessionDescription}
+                      onChange={(e) => setAsyncSessionDescription(e.target.value)}
+                      placeholder="Descripción breve de la sesión..."
+                      disabled={sessionFormLoading}
+                      rows={2}
+                    />
                   </div>
 
                   <div>
@@ -2352,6 +2350,123 @@ const PatientDetail = () => {
                       </div>
                     </div>
                   </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Video Upload Section */}
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Video className="w-5 h-5 mr-2" />
+                  Video de la Sesión (Opcional)
+                </CardTitle>
+                <CardDescription>
+                  Sube un video para transcripción automática y análisis con IA
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <VideoUpload
+                    ref={videoUploadRef}
+                    patientName={`${patient.nombre} ${patient.apellido}`}
+                    sessionDate={fecha}
+                    sessionType={sessionType}
+                    numSpeakers={numSpeakers}
+                    onUploadStart={handleVideoUploadStart}
+                    onUploadComplete={handleVideoUploadComplete}
+                    onUploadError={handleVideoUploadError}
+                    disabled={sessionFormLoading}
+                  />
+                  
+                  {/* Video Upload Status */}
+                  {videoUrl && (
+                    <div className="flex items-center space-x-2 text-sm text-green-600">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Video subido correctamente</span>
+                    </div>
+                  )}
+                  
+                  {/* Transcription Loading */}
+                  {isTranscriptLoading && (
+                    <div className="flex items-center space-x-2 text-sm text-blue-600">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Generando transcripción automática...</span>
+                    </div>
+                  )}
+                  
+                  {/* Transcript Preview */}
+                  {transcriptPreview && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-semibold">Transcripción Generada</Label>
+                        <span className="text-xs text-gray-500">Puedes editar si es necesario</span>
+                      </div>
+                      <Textarea
+                        value={transcriptPreview}
+                        onChange={(e) => setTranscriptPreview(e.target.value)}
+                        placeholder="Transcripción del video..."
+                        className="min-h-[120px]"
+                        disabled={sessionFormLoading}
+                      />
+                      <div className="text-xs text-gray-600">
+                        Esta transcripción se guardará automáticamente con la sesión.
+                      </div>
+                    </div>
+                  )}
+
+                  {/* AI Analysis Section */}
+                  {transcriptPreview && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-semibold flex items-center">
+                          <Brain className="w-4 h-4 mr-2" />
+                          Análisis de IA
+                        </Label>
+                        {!analysisPreview && (
+                          <Button
+                            onClick={handleGenerateAnalysisPreview}
+                            disabled={isGeneratingAnalysis || sessionFormLoading}
+                            size="sm"
+                            variant="outline"
+                          >
+                            {isGeneratingAnalysis ? (
+                              <>
+                                <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                                Generando...
+                              </>
+                            ) : (
+                              <>
+                                <Brain className="w-3 h-3 mr-2" />
+                                Generar Análisis
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                      
+                      {analysisPreview ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            value={analysisPreview}
+                            onChange={(e) => setAnalysisPreview(e.target.value)}
+                            placeholder="Análisis de IA de la sesión..."
+                            className="min-h-[150px]"
+                            disabled={sessionFormLoading}
+                          />
+                          <div className="text-xs text-gray-600">
+                            Este análisis se guardará automáticamente con la sesión.
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
+                          <p className="text-sm text-gray-600">
+                            Genera un análisis profesional de esta sesión utilizando IA basado en la transcripción y los datos de la sesión.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -2532,123 +2647,6 @@ const PatientDetail = () => {
                 </CardContent>
               </Card>
             )}
-
-            {/* Video Upload Section */}
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Video className="w-5 h-5 mr-2" />
-                  Video de la Sesión (Opcional)
-                </CardTitle>
-                <CardDescription>
-                  Sube un video para transcripción automática y análisis con IA
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <VideoUpload
-                    ref={videoUploadRef}
-                    patientName={`${patient.nombre} ${patient.apellido}`}
-                    sessionDate={fecha}
-                    sessionType={sessionType}
-                    numSpeakers={numSpeakers}
-                    onUploadStart={handleVideoUploadStart}
-                    onUploadComplete={handleVideoUploadComplete}
-                    onUploadError={handleVideoUploadError}
-                    disabled={sessionFormLoading}
-                  />
-                  
-                  {/* Video Upload Status */}
-                  {videoUrl && (
-                    <div className="flex items-center space-x-2 text-sm text-green-600">
-                      <CheckCircle className="w-4 h-4" />
-                      <span>Video subido correctamente</span>
-                    </div>
-                  )}
-                  
-                  {/* Transcription Loading */}
-                  {isTranscriptLoading && (
-                    <div className="flex items-center space-x-2 text-sm text-blue-600">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Generando transcripción automática...</span>
-                    </div>
-                  )}
-                  
-                  {/* Transcript Preview */}
-                  {transcriptPreview && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-sm font-semibold">Transcripción Generada</Label>
-                        <span className="text-xs text-gray-500">Puedes editar si es necesario</span>
-                      </div>
-                      <Textarea
-                        value={transcriptPreview}
-                        onChange={(e) => setTranscriptPreview(e.target.value)}
-                        placeholder="Transcripción del video..."
-                        className="min-h-[120px]"
-                        disabled={sessionFormLoading}
-                      />
-                      <div className="text-xs text-gray-600">
-                        Esta transcripción se guardará automáticamente con la sesión.
-                      </div>
-                    </div>
-                  )}
-
-                  {/* AI Analysis Section */}
-                  {transcriptPreview && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-sm font-semibold flex items-center">
-                          <Brain className="w-4 h-4 mr-2" />
-                          Análisis de IA
-                        </Label>
-                        {!analysisPreview && (
-                          <Button
-                            onClick={handleGenerateAnalysisPreview}
-                            disabled={isGeneratingAnalysis || sessionFormLoading}
-                            size="sm"
-                            variant="outline"
-                          >
-                            {isGeneratingAnalysis ? (
-                              <>
-                                <Loader2 className="w-3 h-3 mr-2 animate-spin" />
-                                Generando...
-                              </>
-                            ) : (
-                              <>
-                                <Brain className="w-3 h-3 mr-2" />
-                                Generar Análisis
-                              </>
-                            )}
-                          </Button>
-                        )}
-                      </div>
-                      
-                      {analysisPreview ? (
-                        <div className="space-y-2">
-                          <Textarea
-                            value={analysisPreview}
-                            onChange={(e) => setAnalysisPreview(e.target.value)}
-                            placeholder="Análisis de IA de la sesión..."
-                            className="min-h-[150px]"
-                            disabled={sessionFormLoading}
-                          />
-                          <div className="text-xs text-gray-600">
-                            Este análisis se guardará automáticamente con la sesión.
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
-                          <p className="text-sm text-gray-600">
-                            Genera un análisis profesional de esta sesión utilizando IA basado en la transcripción y los datos de la sesión.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </TabsContent>
         

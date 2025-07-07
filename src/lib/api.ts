@@ -383,6 +383,8 @@ export interface ProgresoResponse {
   observaciones?: string;
   campos_datos?: Record<string, any>;
   created_at?: string;
+  transcripcion?: string;
+  analisis_ia?: string;
 }
 
 export interface BorradorListResponse {
