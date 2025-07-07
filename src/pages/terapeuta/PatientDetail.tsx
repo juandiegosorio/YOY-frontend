@@ -2354,6 +2354,113 @@ const PatientDetail = () => {
               </CardContent>
             </Card>
 
+            {/* Session Type Specific Fields */}
+            {selectedSessionType && (
+              <Card className="mt-6">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Settings className="w-5 h-5 mr-2" />
+                    Campos Específicos: {selectedSessionType.nombre}
+                  </CardTitle>
+                  {selectedSessionType.descripcion && (
+                    <CardDescription>{selectedSessionType.descripcion}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {selectedSessionType.campos.map((campo, index) => (
+                      <div key={`${campo.nombre}-${index}`}>
+                        <Label htmlFor={`dynamic-${campo.nombre}`}>
+                          {campo.nombre}
+                          {campo.requerido && <span className="text-red-500 ml-1">*</span>}
+                        </Label>
+                        
+                        {campo.tipo === 'text' && (
+                          <Input
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: e.target.value
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'textarea' && (
+                          <Textarea
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: e.target.value
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                            rows={3}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'number' && (
+                          <Input
+                            type="number"
+                            id={`dynamic-${campo.nombre}`}
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onChange={(e) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: parseFloat(e.target.value)
+                            }))}
+                            placeholder={campo.placeholder}
+                            disabled={sessionFormLoading}
+                          />
+                        )}
+                        
+                        {campo.tipo === 'select' && campo.opciones && (
+                          <Select
+                            value={dynamicFieldsData[campo.nombre] || ''}
+                            onValueChange={(value) => setDynamicFieldsData(prev => ({
+                              ...prev,
+                              [campo.nombre]: value
+                            }))}
+                            disabled={sessionFormLoading}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={campo.placeholder || `Selecciona ${campo.nombre}`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {campo.opciones.map((opcion, opcionIndex) => (
+                                <SelectItem key={opcionIndex} value={opcion}>
+                                  {opcion}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        
+                        {campo.tipo === 'checkbox' && (
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`dynamic-${campo.nombre}`}
+                              checked={dynamicFieldsData[campo.nombre] || false}
+                              onCheckedChange={(checked) => setDynamicFieldsData(prev => ({
+                                ...prev,
+                                [campo.nombre]: checked
+                              }))}
+                              disabled={sessionFormLoading}
+                            />
+                            <Label htmlFor={`dynamic-${campo.nombre}`}>
+                              {campo.placeholder || campo.nombre}
+                            </Label>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Video Upload Section */}
             <Card className="mt-6">
               <CardHeader>
@@ -2540,113 +2647,6 @@ const PatientDetail = () => {
               </div>
             )}
             </div>
-
-            {/* Session Type Specific Fields */}
-            {selectedSessionType && (
-              <Card className="mt-6">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Settings className="w-5 h-5 mr-2" />
-                    Campos Específicos: {selectedSessionType.nombre}
-                  </CardTitle>
-                  {selectedSessionType.descripcion && (
-                    <CardDescription>{selectedSessionType.descripcion}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {selectedSessionType.campos.map((campo, index) => (
-                      <div key={`${campo.nombre}-${index}`}>
-                        <Label htmlFor={`dynamic-${campo.nombre}`}>
-                          {campo.nombre}
-                          {campo.requerido && <span className="text-red-500 ml-1">*</span>}
-                        </Label>
-                        
-                        {campo.tipo === 'text' && (
-                          <Input
-                            id={`dynamic-${campo.nombre}`}
-                            value={dynamicFieldsData[campo.nombre] || ''}
-                            onChange={(e) => setDynamicFieldsData(prev => ({
-                              ...prev,
-                              [campo.nombre]: e.target.value
-                            }))}
-                            placeholder={campo.placeholder}
-                            disabled={sessionFormLoading}
-                          />
-                        )}
-                        
-                        {campo.tipo === 'textarea' && (
-                          <Textarea
-                            id={`dynamic-${campo.nombre}`}
-                            value={dynamicFieldsData[campo.nombre] || ''}
-                            onChange={(e) => setDynamicFieldsData(prev => ({
-                              ...prev,
-                              [campo.nombre]: e.target.value
-                            }))}
-                            placeholder={campo.placeholder}
-                            disabled={sessionFormLoading}
-                            rows={3}
-                          />
-                        )}
-                        
-                        {campo.tipo === 'number' && (
-                          <Input
-                            type="number"
-                            id={`dynamic-${campo.nombre}`}
-                            value={dynamicFieldsData[campo.nombre] || ''}
-                            onChange={(e) => setDynamicFieldsData(prev => ({
-                              ...prev,
-                              [campo.nombre]: parseFloat(e.target.value)
-                            }))}
-                            placeholder={campo.placeholder}
-                            disabled={sessionFormLoading}
-                          />
-                        )}
-                        
-                        {campo.tipo === 'select' && campo.opciones && (
-                          <Select
-                            value={dynamicFieldsData[campo.nombre] || ''}
-                            onValueChange={(value) => setDynamicFieldsData(prev => ({
-                              ...prev,
-                              [campo.nombre]: value
-                            }))}
-                            disabled={sessionFormLoading}
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder={campo.placeholder || `Selecciona ${campo.nombre}`} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {campo.opciones.map((opcion, opcionIndex) => (
-                                <SelectItem key={opcionIndex} value={opcion}>
-                                  {opcion}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                        
-                        {campo.tipo === 'checkbox' && (
-                          <div className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`dynamic-${campo.nombre}`}
-                              checked={dynamicFieldsData[campo.nombre] || false}
-                              onCheckedChange={(checked) => setDynamicFieldsData(prev => ({
-                                ...prev,
-                                [campo.nombre]: checked
-                              }))}
-                              disabled={sessionFormLoading}
-                            />
-                            <Label htmlFor={`dynamic-${campo.nombre}`}>
-                              {campo.placeholder || campo.nombre}
-                            </Label>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
           </div>
         </TabsContent>
         
