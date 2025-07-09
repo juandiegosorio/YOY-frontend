@@ -92,7 +92,7 @@ const NuevaSesion = () => {
     setIsVideoUploading(true);
   };
 
-  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
+  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileKey: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
     
@@ -499,6 +499,8 @@ const NuevaSesion = () => {
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
                     disabled={loading}
+                    therapistId={user?.id}
+                    patientId={selectedPatient}
                   />
                 ) : (
                   <div className="text-sm text-muted-foreground p-4 border border-dashed rounded-lg text-center">

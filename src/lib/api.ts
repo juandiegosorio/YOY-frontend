@@ -348,7 +348,7 @@ export interface ArchivoVideoInfo {
   total_bytes?: number;
   uploaded_bytes?: number;
   estado_upload?: 'iniciando' | 'subiendo' | 'completado' | 'fallido' | 'borrador';
-  file_id?: string;
+  file_key?: string;  // S3 file key (changed from file_id)
   file_name?: string;
   transcript?: string;  // Generated transcript
   script_text?: string;  // Formatted script with speaker diarization

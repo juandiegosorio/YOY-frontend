@@ -176,6 +176,7 @@ const PatientDetail = () => {
   
   // Video upload state
   const [videoUrl, setVideoUrl] = useState<string>("");
+  const [videoFileKey, setVideoFileKey] = useState<string>("");
   const [isVideoUploading, setIsVideoUploading] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState<string>("");
@@ -227,13 +228,14 @@ const PatientDetail = () => {
     observaciones,
     dynamicFieldsData,
     videoUrl,
+    videoFileKey,
     transcriptPreview,
     analysisPreview,
     sessionType
   }), [
     asyncSessionTitle, asyncSessionDescription, fecha, numSpeakers,
     notas, temasImportantes, intencion, observaciones,
-    dynamicFieldsData, videoUrl, transcriptPreview, analysisPreview, sessionType
+    dynamicFieldsData, videoUrl, videoFileKey, transcriptPreview, analysisPreview, sessionType
   ]);
 
   // Optimized deep comparison function for form state objects
@@ -288,8 +290,9 @@ const PatientDetail = () => {
   };
 
   // Handler for when video upload completes (before transcription)
-  const handleVideoUploaded = async (uploadedVideoUrl: string, fileId: string) => {
+  const handleVideoUploaded = async (uploadedVideoUrl: string, fileKey: string) => {
     setVideoUrl(uploadedVideoUrl);
+    setVideoFileKey(fileKey);
     
     // Save video URL to draft immediately when upload completes
     if (currentDraftId) {
@@ -298,7 +301,7 @@ const PatientDetail = () => {
         await ResumableVideoUploadService.updateDraftWithVideoInfo(
           currentDraftId,
           uploadedVideoUrl,
-          fileId
+          fileKey
         );
         console.log('✅ Video URL saved to draft:', currentDraftId);
       } catch (error) {
@@ -308,7 +311,7 @@ const PatientDetail = () => {
     }
   };
 
-  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
+  const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileKey: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
     
@@ -372,6 +375,7 @@ const PatientDetail = () => {
     
     // Reset video upload
     setVideoUrl("");
+    setVideoFileKey("");
     setIsVideoUploading(false);
     setTranscriptPreview("");
     setIsTranscriptLoading(false);
@@ -1410,8 +1414,30 @@ const PatientDetail = () => {
         const videoInfo = ResumableVideoUploadService.getVideoInfo(draft.archivo_video_info);
         const transcriptInfo = ResumableVideoUploadService.getTranscriptAndAnalysis(draft.archivo_video_info);
         
-        if (videoInfo?.videoUrl) {
+        // Try direct access if getVideoInfo fails
+        if (!videoInfo && draft.archivo_video_info.video_url) {
+          const videoUrl = draft.archivo_video_info.video_url;
+          
+          // Extract file key from S3 URL path
+          // URL format: /aws-s3/files/{therapist_id}/{patient_id}/{filename}
+          // We need: {therapist_id}/{patient_id}/{filename}
+          let fileKey = draft.archivo_video_info.file_key;
+          if (!fileKey && videoUrl.includes('/aws-s3/files/')) {
+            const pathParts = videoUrl.split('/aws-s3/files/')[1];
+            if (pathParts) {
+              fileKey = pathParts;
+            }
+          }
+          
+          setVideoUrl(videoUrl);
+          if (fileKey) {
+            setVideoFileKey(fileKey);
+          }
+        } else if (videoInfo?.videoUrl) {
           setVideoUrl(videoInfo.videoUrl);
+          if (videoInfo?.fileKey) {
+            setVideoFileKey(videoInfo.fileKey);
+          }
         }
         
         if (transcriptInfo.scriptText || transcriptInfo.transcript) {
@@ -1424,6 +1450,8 @@ const PatientDetail = () => {
         
         console.log('✅ Loaded video/transcript/analysis from draft:', {
           hasVideo: !!videoInfo?.videoUrl,
+          videoUrl: videoInfo?.videoUrl,
+          fileKey: videoInfo?.fileKey,
           hasTranscript: !!(transcriptInfo.scriptText || transcriptInfo.transcript),
           hasAnalysis: !!transcriptInfo.analysis
         });
@@ -1460,6 +1488,7 @@ const PatientDetail = () => {
         observaciones: draft.observaciones || '',
         dynamicFieldsData: draft.campos_datos || {},
         videoUrl: videoInfo?.videoUrl || '',
+        videoFileKey: videoInfo?.fileKey || '',
         transcriptPreview: transcriptInfo.scriptText || transcriptInfo.transcript || '',
         analysisPreview: transcriptInfo.analysis || '',
         sessionType: draft.tipo_sesion_id || 'psicoterapia'
@@ -2569,6 +2598,7 @@ const PatientDetail = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
+
                   <VideoUpload
                     ref={videoUploadRef}
                     patientName={`${patient.nombre} ${patient.apellido}`}
@@ -2581,9 +2611,13 @@ const PatientDetail = () => {
                     onUploadError={handleVideoUploadError}
                     disabled={sessionFormLoading}
                     existingVideoUrl={videoUrl || undefined}
+                    existingFileKey={videoFileKey || undefined}
                     existingTranscript={transcriptPreview || undefined}
                     existingAnalysis={analysisPreview || undefined}
+                    therapistId={user?.id}
+                    patientId={id}
                   />
+
                   
                   {/* Video Upload Status */}
                   {videoUrl && (

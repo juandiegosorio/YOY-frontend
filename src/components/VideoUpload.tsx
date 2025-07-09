@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Video, X, CheckCircle, AlertCircle, Users, FileText, Play } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
 import { apiUploadFile, EnhancedTranscriptionResponse, ScriptSegment } from '@/lib/api';
-import { GoogleDriveUploader, UploadProgress, UploadResult, getGoogleAccessToken } from '@/utils/googleDriveUpload';
+import { S3VideoUploader, UploadProgress, UploadResult, createS3VideoUploader } from '@/utils/s3VideoUpload';
 
 /**
  * VideoUpload Component - Separated Upload and Transcription
@@ -34,10 +34,10 @@ import { GoogleDriveUploader, UploadProgress, UploadResult, getGoogleAccessToken
  */
 
 interface VideoUploadProps {
-  onUploadComplete: (videoUrl: string, fileId: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => void;
+  onUploadComplete: (videoUrl: string, fileKey: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => void;
   onUploadStart?: () => void;
   onUploadError?: (error: string) => void;
-  onVideoUploaded?: (videoUrl: string, fileId: string) => void;
+  onVideoUploaded?: (videoUrl: string, fileKey: string) => void;
   patientName?: string;
   sessionDate?: string;
   sessionNumber?: number;
@@ -45,9 +45,12 @@ interface VideoUploadProps {
   numSpeakers?: number;
   disabled?: boolean;
   existingVideoUrl?: string;
-  existingFileId?: string;
+  existingFileKey?: string; // Changed from existingFileId to existingFileKey
   existingTranscript?: string;
   existingAnalysis?: string;
+  // New props for S3 structure
+  therapistId?: string;
+  patientId?: string;
 }
 
 export interface VideoUploadRef {
@@ -56,14 +59,14 @@ export interface VideoUploadRef {
 
 interface UploadState {
   isUploading: boolean;
-  isDriveUploading: boolean;
+  isS3Uploading: boolean; // Changed from isDriveUploading
   isTranscribing: boolean;
   progress: number;
-  driveProgress: number;
+  s3Progress: number; // Changed from driveProgress
   transcriptionProgress: number;
   error: string | null;
   videoUrl: string | null;
-  fileId: string | null;
+  fileKey: string | null; // Changed from fileId
   fileName: string | null;
   transcript: string | null;
   scriptSegments: ScriptSegment[] | null;
@@ -87,21 +90,23 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   numSpeakers,
   disabled = false,
   existingVideoUrl,
-  existingFileId,
+  existingFileKey, // Changed from existingFileId
   existingTranscript,
-  existingAnalysis
+  existingAnalysis,
+  therapistId,
+  patientId
 }, ref) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadState, setUploadState] = useState<UploadState>({
     isUploading: false,
-    isDriveUploading: false,
+    isS3Uploading: false, // Changed from isDriveUploading
     isTranscribing: false,
     progress: 0,
-    driveProgress: 0,
+    s3Progress: 0, // Changed from driveProgress
     transcriptionProgress: 0,
     error: null,
     videoUrl: null,
-    fileId: null,
+    fileKey: null, // Changed from fileId
     fileName: null,
     transcript: null,
     scriptSegments: null,
@@ -121,28 +126,28 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
         ...prev,
         videoUploaded: true,
         videoUrl: existingVideoUrl,
-        fileId: existingFileId || null,
+        fileKey: existingFileKey || null, // Changed from fileId
         progress: 100,
-        driveProgress: 100,
+        s3Progress: 100, // Changed from driveProgress
         transcript: existingTranscript || null,
         scriptText: existingTranscript || null, // Use existing transcript as script text
         transcriptionCompleted: !!existingTranscript,
         transcriptionProgress: existingTranscript ? 100 : 0
       }));
     }
-  }, [existingVideoUrl, existingFileId, existingTranscript]);
+  }, [existingVideoUrl, existingFileKey, existingTranscript]); // Updated dependency
 
   const resetUploadState = useCallback(() => {
     setUploadState({
       isUploading: false,
-      isDriveUploading: false,
+      isS3Uploading: false, // Changed from isDriveUploading
       isTranscribing: false,
       progress: 0,
-      driveProgress: 0,
+      s3Progress: 0, // Changed from driveProgress
       transcriptionProgress: 0,
       error: null,
       videoUrl: null,
-      fileId: null,
+      fileKey: null, // Changed from fileId
       fileName: null,
       transcript: null,
       scriptSegments: null,
@@ -281,7 +286,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
     return `${fileName}.${extension}`;
   };
 
-  const uploadToGoogleDrive = async () => {
+  const uploadToS3 = async () => {
     if (!selectedFile) {
       toast({
         title: "Error",
@@ -291,51 +296,38 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
       return;
     }
 
-    const accessToken = getGoogleAccessToken();
-    if (!accessToken) {
+    if (!therapistId || !patientId) {
       toast({
-        title: "Error de autenticación",
-        description: "No se encontró el token de Google Drive. Por favor, inicia sesión nuevamente.",
+        title: "Error de configuración",
+        description: "Información de terapeuta y paciente requerida",
         variant: "destructive"
       });
       if (onUploadError) {
-        onUploadError('No Google access token found');
+        onUploadError('Missing therapist or patient information');
       }
       return;
     }
 
-    setUploadState(prev => ({ ...prev, isUploading: true, isDriveUploading: true, error: null }));
+    setUploadState(prev => ({ ...prev, isUploading: true, isS3Uploading: true, error: null }));
     if (onUploadStart) {
       onUploadStart();
     }
 
     try {
-      const uploader = new GoogleDriveUploader(accessToken);
+      const uploader = createS3VideoUploader();
       
-      // Create session folder structure if needed
-      let sessionFolderId: string | undefined;
-      if (patientName) {
-        // Create patient folder
-        const patientFolderResult = await uploader.createFolder(`Paciente_${patientName}`);
-        if (patientFolderResult.success && patientFolderResult.folderId) {
-          // Create sessions folder inside patient folder
-          const sessionsFolderResult = await uploader.createFolder('Sesiones', patientFolderResult.folderId);
-          if (sessionsFolderResult.success) {
-            sessionFolderId = sessionsFolderResult.folderId;
-          }
-        }
-      }
-
+      // Create custom path following therapist/patient/filename structure
       const fileName = generateFileName(selectedFile.name);
+      const customPath = `${therapistId}/${patientId}`;
       
-      const driveResult: UploadResult = await uploader.uploadVideo({
+      const s3Result: UploadResult = await uploader.uploadVideo({
         file: selectedFile,
         fileName,
-        folderId: sessionFolderId,
+        customPath,
         onProgress: (progress: UploadProgress) => {
           setUploadState(prev => ({
             ...prev,
-            driveProgress: progress.percentage,
+            s3Progress: progress.percentage,
             uploadedBytes: progress.uploadedBytes,
             totalBytes: progress.totalBytes,
             progress: progress.percentage
@@ -343,30 +335,32 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
         }
       });
 
-      if (!driveResult.success || !driveResult.fileUrl || !driveResult.fileId) {
-        throw new Error(driveResult.error || 'Google Drive upload failed');
+      if (!s3Result.success || !s3Result.fileUrl || !s3Result.fileKey) {
+        throw new Error(s3Result.error || 'S3 upload failed');
       }
 
+
+      
       setUploadState(prev => ({ 
         ...prev, 
         isUploading: false,
-        isDriveUploading: false, 
-        driveProgress: 100,
+        isS3Uploading: false, 
+        s3Progress: 100,
         progress: 100,
-        videoUrl: driveResult.fileUrl!,
-        fileId: driveResult.fileId!,
+        videoUrl: s3Result.fileUrl!,
+        fileKey: s3Result.fileKey!,
         fileName,
         videoUploaded: true
       }));
 
       toast({
         title: "Video subido exitosamente",
-        description: "El video se ha subido a Google Drive correctamente. Ahora puedes generar la transcripción.",
+        description: "El video se ha subido a S3 correctamente. Ahora puedes generar la transcripción.",
       });
 
       // Notify parent component about successful video upload
       if (onVideoUploaded) {
-        onVideoUploaded(driveResult.fileUrl!, driveResult.fileId!);
+        onVideoUploaded(s3Result.fileUrl!, s3Result.fileKey!);
       }
 
     } catch (error) {
@@ -374,7 +368,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
       setUploadState(prev => ({
         ...prev,
         isUploading: false,
-        isDriveUploading: false,
+        isS3Uploading: false,
         error: errorMessage,
         progress: 0
       }));
@@ -392,19 +386,10 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   };
 
   const transcribeVideo = async () => {
-    if (!uploadState.videoUrl || !uploadState.fileId) {
+    if (!uploadState.videoUrl || !uploadState.fileKey) {
       toast({
         title: "Error",
         description: "Primero debes subir un video",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (!selectedFile) {
-      toast({
-        title: "Error",
-        description: "No se encontró el archivo de video",
         variant: "destructive"
       });
       return;
@@ -414,9 +399,8 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
 
     try {
       const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('drive_url', uploadState.videoUrl);
-      formData.append('drive_file_id', uploadState.fileId);
+      formData.append('s3_url', uploadState.videoUrl);
+      formData.append('s3_file_key', uploadState.fileKey);
       
       if (patientName) {
         formData.append('patient_name', patientName);
@@ -438,8 +422,8 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
         }));
       }, 1000);
 
-      // Upload to backend for transcription
-      const transcriptionResult = await apiUploadFile<EnhancedTranscriptionResponse>('/sesiones/transcribe-with-drive-url-enhanced', formData);
+      // Use new S3-only transcription endpoint
+      const transcriptionResult = await apiUploadFile<EnhancedTranscriptionResponse>('/sesiones/transcribe-from-s3', formData);
 
       clearInterval(transcriptionInterval);
 
@@ -459,7 +443,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
           description: "La transcripción con diarización se ha generado correctamente"
         });
 
-        onUploadComplete(uploadState.videoUrl, uploadState.fileId, transcriptionResult.transcript, transcriptionResult.script_segments, transcriptionResult.script_text);
+        onUploadComplete(uploadState.videoUrl, uploadState.fileKey, transcriptionResult.transcript, transcriptionResult.script_segments, transcriptionResult.script_text);
       } else {
         throw new Error('Enhanced transcription failed with status: ' + transcriptionResult.status);
       }
@@ -500,19 +484,19 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-            <CheckCircle className="h-5 w-5 text-green-500" />
-            <div className="flex-1">
-              <p className="text-sm text-green-700 font-medium">
-                Video ya subido a Google Drive
-              </p>
-              <p className="text-xs text-green-600">
-                {uploadState.transcriptionCompleted 
-                  ? "Video y transcripción ya disponibles" 
-                  : "El video está listo para transcripción"}
-              </p>
+                      <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              <div className="flex-1">
+                <p className="text-sm text-green-700 font-medium">
+                  Video ya subido a S3
+                </p>
+                <p className="text-xs text-green-600">
+                  {uploadState.transcriptionCompleted 
+                    ? "Video y transcripción ya disponibles" 
+                    : "El video está listo para transcripción"}
+                </p>
+              </div>
             </div>
-          </div>
 
           {!uploadState.transcriptionCompleted && (
             <Button 
@@ -641,7 +625,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
               Formatos soportados: MP4, AVI, MOV, WMV (máx. 2GB)
             </p>
             <p className="text-xs text-blue-600 mt-2">
-              Primero se subirá a Google Drive, luego podrás generar la transcripción
+              Primero se subirá a S3, luego podrás generar la transcripción
             </p>
           </div>
         ) : selectedFile ? (
@@ -671,10 +655,10 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
             {uploadState.isUploading && (
               <div className="space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span>Subiendo a Google Drive...</span>
-                  <span>{uploadState.driveProgress}%</span>
+                  <span>Subiendo a S3...</span>
+                  <span>{uploadState.s3Progress}%</span>
                 </div>
-                <Progress value={uploadState.driveProgress} className="w-full" />
+                <Progress value={uploadState.s3Progress} className="w-full" />
                 
                 <div className="flex justify-between text-xs text-gray-500">
                   <span>{formatFileSize(uploadState.uploadedBytes)} subidos</span>
@@ -688,12 +672,12 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
                 <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
                   <CheckCircle className="h-5 w-5 text-green-500" />
                   <div className="flex-1">
-                    <p className="text-sm text-green-700 font-medium">
-                      Video subido exitosamente a Google Drive
-                    </p>
-                    <p className="text-xs text-green-600">
-                      Ahora puedes generar la transcripción
-                    </p>
+                                      <p className="text-sm text-green-700 font-medium">
+                    Video subido exitosamente a S3
+                  </p>
+                  <p className="text-xs text-green-600">
+                    Ahora puedes generar la transcripción
+                  </p>
                   </div>
                 </div>
                 
@@ -734,7 +718,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
                       Proceso completado exitosamente
                     </p>
                     <p className="text-xs text-green-600">
-                      Video en Google Drive y transcripción generada
+                      Video en S3 y transcripción generada
                     </p>
                   </div>
                 </div>
@@ -796,12 +780,12 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
 
             {!uploadState.isUploading && !uploadState.videoUploaded && !uploadState.error && (
               <Button 
-                onClick={uploadToGoogleDrive} 
+                onClick={uploadToS3} 
                 className="w-full"
                 disabled={disabled}
               >
                 <Upload className="h-4 w-4 mr-2" />
-                Subir a Google Drive
+                Subir a S3
               </Button>
             )}
           </div>

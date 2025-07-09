@@ -21,7 +21,7 @@ export interface VideoUploadState {
   uploadedBytes: number;
   totalBytes: number;
   videoUrl?: string;
-  fileId?: string;
+  fileKey?: string;  // Changed from fileId to fileKey for S3
   error?: string;
 }
 
@@ -130,7 +130,7 @@ export class ResumableVideoUploadService {
         uploaded_bytes: file.size,
         upload_progress: 100,
         video_url: uploadResult.fileUrl,
-        file_id: uploadResult.fileId,
+        file_key: uploadResult.fileId,
         file_name: fileName
       };
 
@@ -142,7 +142,7 @@ export class ResumableVideoUploadService {
         uploadedBytes: file.size,
         totalBytes: file.size,
         videoUrl: uploadResult.fileUrl,
-        fileId: uploadResult.fileId
+        fileKey: uploadResult.fileId
       };
 
       onStateChange?.(completedState);
@@ -205,7 +205,7 @@ export class ResumableVideoUploadService {
       uploadedBytes: videoInfo.uploaded_bytes || 0,
       totalBytes: videoInfo.total_bytes || file.size,
       videoUrl: videoInfo.video_url,
-      fileId: videoInfo.file_id,
+              fileKey: videoInfo.file_key,
       error: 'Resume upload not yet implemented'
     };
   }
@@ -214,19 +214,33 @@ export class ResumableVideoUploadService {
    * Check if video is already uploaded for a draft
    */
   static isVideoUploaded(videoInfo?: ArchivoVideoInfo): boolean {
-    return !!(videoInfo?.estado_upload === 'completado' && videoInfo?.video_url && videoInfo?.file_id);
+    // Accept video as uploaded if we have estado_upload === 'completado' and video_url
+    // file_key can be extracted from URL if missing
+    const hasRequiredData = videoInfo?.estado_upload === 'completado' && videoInfo?.video_url;
+    return !!hasRequiredData;
   }
 
   /**
    * Get video information from draft
    */
-  static getVideoInfo(videoInfo?: ArchivoVideoInfo): { videoUrl?: string; fileId?: string } | null {
+  static getVideoInfo(videoInfo?: ArchivoVideoInfo): { videoUrl?: string; fileKey?: string } | null {
     if (this.isVideoUploaded(videoInfo)) {
+      let fileKey = videoInfo!.file_key;
+      
+      // Extract file key from S3 URL if missing
+      if (!fileKey && videoInfo!.video_url?.includes('/aws-s3/files/')) {
+        const pathParts = videoInfo!.video_url.split('/aws-s3/files/')[1];
+        if (pathParts) {
+          fileKey = pathParts;
+        }
+      }
+      
       return {
         videoUrl: videoInfo!.video_url,
-        fileId: videoInfo!.file_id
+        fileKey: fileKey
       };
     }
+    
     return null;
   }
 
@@ -337,7 +351,7 @@ export class ResumableVideoUploadService {
   static async updateDraftWithVideoInfo(
     draftId: string,
     videoUrl: string,
-    fileId: string
+    fileKey: string  // Changed from fileId to fileKey for S3
   ): Promise<void> {
     try {
       const { getProcessingProgress, updateSessionDraft } = await import('@/lib/api');
@@ -348,7 +362,7 @@ export class ResumableVideoUploadService {
       const updatedVideoInfo: ArchivoVideoInfo = {
         ...currentVideoInfo,
         video_url: videoUrl,
-        file_id: fileId,
+        file_key: fileKey,
         estado_upload: 'completado',
         upload_progress: 100
       };
@@ -448,7 +462,7 @@ export class ResumableVideoUploadService {
   static async startTranscription(
     draftId: string,
     videoUrl: string,
-    fileId: string,
+    fileKey: string,  // Changed from fileId to fileKey for S3
     numSpeakers: number = 2
   ): Promise<{ success: boolean; error?: string }> {
     try {
@@ -458,7 +472,7 @@ export class ResumableVideoUploadService {
       const formData = new FormData();
       formData.append('draft_id', draftId);
       formData.append('video_url', videoUrl);
-      formData.append('file_id', fileId);
+      formData.append('s3_file_key', fileKey);
       formData.append('num_voces', numSpeakers.toString());
       
       await apiPost('/sesiones/transcribe-draft-video', formData);
