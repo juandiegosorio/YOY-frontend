@@ -38,6 +38,7 @@ interface VideoUploadProps {
   onUploadStart?: () => void;
   onUploadError?: (error: string) => void;
   onVideoUploaded?: (videoUrl: string, fileKey: string) => void;
+  onStartBackgroundTranscription?: () => void; // New prop for background transcription
   patientName?: string;
   sessionDate?: string;
   sessionNumber?: number;
@@ -83,6 +84,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   onUploadStart,
   onUploadError,
   onVideoUploaded,
+  onStartBackgroundTranscription,
   patientName = '',
   sessionDate = '',
   sessionNumber,
@@ -395,76 +397,15 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
       return;
     }
 
-    setUploadState(prev => ({ ...prev, isTranscribing: true, transcriptionProgress: 0 }));
-
-    try {
-      const formData = new FormData();
-      formData.append('s3_url', uploadState.videoUrl);
-      formData.append('s3_file_key', uploadState.fileKey);
-      
-      if (patientName) {
-        formData.append('patient_name', patientName);
-      }
-      
-      if (sessionDate) {
-        formData.append('session_date', sessionDate);
-      }
-
-      if (numSpeakers !== undefined) {
-        formData.append('num_voces', numSpeakers.toString());
-      }
-
-      // Simulate transcription progress
-      const transcriptionInterval = setInterval(() => {
-        setUploadState(prev => ({
-          ...prev,
-          transcriptionProgress: Math.min(prev.transcriptionProgress + 15, 90)
-        }));
-      }, 1000);
-
-      // Use new S3-only transcription endpoint
-      const transcriptionResult = await apiUploadFile<EnhancedTranscriptionResponse>('/sesiones/transcribe-from-s3', formData);
-
-      clearInterval(transcriptionInterval);
-
-      if (transcriptionResult.status === 'completed') {
-        setUploadState(prev => ({
-          ...prev,
-          isTranscribing: false,
-          transcriptionProgress: 100,
-          transcript: transcriptionResult.transcript,
-          scriptSegments: transcriptionResult.script_segments,
-          scriptText: transcriptionResult.script_text,
-          transcriptionCompleted: true
-        }));
-
-        toast({
-          title: "¡Transcripción completada!",
-          description: "La transcripción con diarización se ha generado correctamente"
-        });
-
-        onUploadComplete(uploadState.videoUrl, uploadState.fileKey, transcriptionResult.transcript, transcriptionResult.script_segments, transcriptionResult.script_text);
-      } else {
-        throw new Error('Enhanced transcription failed with status: ' + transcriptionResult.status);
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
-      setUploadState(prev => ({
-        ...prev,
-        isTranscribing: false,
-        error: errorMessage,
-        transcriptionProgress: 0
-      }));
-
+    if (onStartBackgroundTranscription) {
+      // Call the parent component's background transcription function
+      onStartBackgroundTranscription();
+    } else {
       toast({
-        title: "Error en la transcripción",
-        description: errorMessage,
-        variant: "destructive"
+        title: "Background Transcription",
+        description: "Esta funcionalidad requiere usar el sistema de borradores de sesión para tareas en segundo plano",
+        variant: "default"
       });
-
-      if (onUploadError) {
-        onUploadError(errorMessage);
-      }
     }
   };
 

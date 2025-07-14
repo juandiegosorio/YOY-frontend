@@ -311,6 +311,53 @@ const PatientDetail = () => {
     }
   };
 
+  // Start background transcription task
+  const startBackgroundTranscription = async () => {
+    if (!currentDraftId) {
+      toast.error("No hay borrador activo para iniciar transcripción");
+      return;
+    }
+
+    try {
+      setIsTranscriptLoading(true);
+      const response = await apiPost(`/sesiones-asincronas/start-transcription/${currentDraftId}`, {});
+      
+      toast.success("Transcripción iniciada en segundo plano", {
+        description: "Puedes cerrar la página, el proceso continuará automáticamente"
+      });
+
+      // Start polling for progress (call after current execution)
+      setTimeout(() => {
+        const pollFn = async () => {
+          if (!currentDraftId) return;
+                     try {
+             const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
+             
+             if (progress.estado === "completado" || progress.estado === "fallido") {
+               setIsTranscriptLoading(false);
+               if (progress.estado === "completado" && progress.archivo_video_info?.transcript) {
+                 setTranscriptPreview(progress.archivo_video_info.transcript);
+               }
+               return; // Stop polling
+             }
+            
+            // Continue polling if still in progress
+            setTimeout(pollFn, 3000);
+          } catch (error) {
+            console.error('Error polling progress:', error);
+            setIsTranscriptLoading(false);
+          }
+        };
+        pollFn();
+      }, 1000);
+      
+    } catch (error) {
+      console.error('Error starting background transcription:', error);
+      setIsTranscriptLoading(false);
+      toast.error("Error al iniciar la transcripción en segundo plano");
+    }
+  };
+
   const handleVideoUploadComplete = async (uploadedVideoUrl: string, _fileKey: string, transcript?: string, scriptSegments?: ScriptSegment[], scriptText?: string) => {
     setVideoUrl(uploadedVideoUrl);
     setIsVideoUploading(false);
@@ -2609,6 +2656,7 @@ const PatientDetail = () => {
                     onVideoUploaded={handleVideoUploaded}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
+                    onStartBackgroundTranscription={startBackgroundTranscription}
                     disabled={sessionFormLoading}
                     existingVideoUrl={videoUrl || undefined}
                     existingFileKey={videoFileKey || undefined}
