@@ -1139,88 +1139,118 @@ const PatientDetail = () => {
     
     setIsGeneratingAnalysis(true);
     try {
-      const response = await apiPost(`/sesiones/${sessionId}/generar-analisis`, {}) as { analisis?: string };
+      // Start background analysis
+      const response = await apiPost(`/sesiones/${sessionId}/start-background-analysis`, {}) as { 
+        message?: string; 
+        task_id?: string; 
+      };
       
-      if (response.analisis) {
-        // Update the selected session with the new analysis
-        setSelectedSession(prev => prev ? { ...prev, analisis_ia: response.analisis } : null);
-        
-        // Update the sessions list
-        setSessions(prev => prev.map(session => 
-          session.id === sessionId 
-            ? { ...session, analisis_ia: response.analisis }
-            : session
-        ));
-        
-        toast.success("Análisis generado exitosamente", {
-          description: "El análisis de IA ha sido generado y guardado.",
-          duration: 4000,
-        });
-      }
+      toast.success("Análisis iniciado en segundo plano", {
+        description: "Puedes cerrar la página, el proceso continuará automáticamente"
+      });
+
+      // Start polling for completion
+      const pollAnalysis = async () => {
+        try {
+          // Fetch updated session data
+          const updatedSessions = await apiGet<Session[]>(`/sesiones/paciente/${id}`);
+          const updatedSession = updatedSessions.find(s => s.id === sessionId);
+          
+          if (updatedSession?.analisis_ia) {
+            setIsGeneratingAnalysis(false);
+            
+            // Update the selected session with the new analysis
+            setSelectedSession(updatedSession);
+            
+            // Update the sessions list
+            setSessions(updatedSessions);
+            
+            toast.success("Análisis generado exitosamente", {
+              description: "El análisis de IA ha sido generado y guardado.",
+              duration: 4000,
+            });
+          } else {
+            // Continue polling
+            setTimeout(pollAnalysis, 3000);
+          }
+        } catch (error) {
+          console.error('Error polling analysis progress:', error);
+          setIsGeneratingAnalysis(false);
+          toast.error("Error al verificar el progreso del análisis");
+        }
+      };
+      
+      // Start polling after a short delay
+      setTimeout(pollAnalysis, 2000);
+      
     } catch (error) {
-      console.error("Error generating analysis:", error);
-      toast.error("Error al generar el análisis", {
+      console.error("Error starting background analysis:", error);
+      setIsGeneratingAnalysis(false);
+      toast.error("Error al iniciar el análisis", {
         description: "Por favor intenta de nuevo.",
         duration: 4000,
       });
-    } finally {
-      setIsGeneratingAnalysis(false);
     }
   };
 
   // Handle AI analysis generation from transcript preview (for new sessions)
   const handleGenerateAnalysisPreview = async () => {
-    if (!transcriptPreview) return;
+    if (!transcriptPreview || !currentDraftId) return;
     
     setIsGeneratingAnalysis(true);
     try {
-      // Create a temporary session data object for analysis
-      const sessionData = {
-        tipo_sesion: sessionType,
-        fecha: fecha,
-        transcripcion: transcriptPreview,
-        notas,
-        temas_importantes: temasImportantes,
-        intencion,
-        observaciones,
+      // Start background analysis for the current draft
+      const response = await apiPost(`/sesiones-asincronas/start-analysis/${currentDraftId}`, {}) as { 
+        message?: string; 
+        task_id?: string; 
+      };
+      
+      toast.success("Análisis iniciado en segundo plano", {
+        description: "Puedes cerrar la página, el proceso continuará automáticamente"
+      });
+
+      // Start polling for progress
+      const pollProgress = async () => {
+        if (!currentDraftId) return;
+        
+        try {
+          const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
+          
+          if (progress.estado === "borrador" && progress.archivo_video_info?.analisis_ia) {
+            setIsGeneratingAnalysis(false);
+            setAnalysisPreview(progress.archivo_video_info.analisis_ia);
+            
+            toast.success("Análisis generado exitosamente", {
+              description: "Revisa el análisis antes de guardar la sesión.",
+              duration: 4000,
+            });
+          } else if (progress.estado === "fallido") {
+            setIsGeneratingAnalysis(false);
+            toast.error("Error al generar el análisis", {
+              description: progress.mensaje_error || "Por favor intenta de nuevo.",
+              duration: 4000,
+            });
+          } else {
+            // Continue polling if still in progress
+            setTimeout(pollProgress, 3000);
+          }
+        } catch (error) {
+          console.error('Error polling analysis progress:', error);
+          setIsGeneratingAnalysis(false);
+          toast.error("Error al verificar el progreso del análisis");
+        }
       };
 
-      // Use the LangGraph agent to generate analysis
-      const response = await apiPost('/ai-agent/analyze-session', sessionData) as { analysis?: string };
+      // Start polling after a short delay
+      setTimeout(pollProgress, 2000);
       
-      if (response.analysis) {
-        setAnalysisPreview(response.analysis);
-        
-        // Save analysis to draft if we have a current draft
-        if (currentDraftId) {
-          try {
-            const { ResumableVideoUploadService } = await import('@/utils/resumableVideoUpload');
-            await ResumableVideoUploadService.updateDraftWithTranscriptAndAnalysis(
-              currentDraftId,
-              undefined, // transcript - keep existing
-              undefined, // scriptText - keep existing  
-              response.analysis
-            );
-            console.log('✅ Analysis saved to draft:', currentDraftId);
-          } catch (error) {
-            console.error('❌ Failed to save analysis to draft:', error);
-            // Don't show error to user since analysis is still available in UI
-          }
-        }
-        
-        toast.success("Análisis generado exitosamente", {
-          description: "Revisa el análisis antes de guardar la sesión.",
-          duration: 4000,
-        });
-      }
     } catch (error) {
-      console.error("Error generating analysis preview:", error);
-      toast.error("Error al generar el análisis", {
+      console.error("Error starting background analysis:", error);
+      setIsGeneratingAnalysis(false);
+      toast.error("Error al iniciar el análisis", {
         description: "Por favor intenta de nuevo.",
         duration: 4000,
       });
-    } finally {
-      setIsGeneratingAnalysis(false);
     }
   };
 
