@@ -388,6 +388,7 @@ export interface ProgresoResponse {
   created_at?: string;
   transcripcion?: string;
   analisis_ia?: string;
+  analisis_ia_paciente?: string;
 }
 
 export interface BorradorListResponse {

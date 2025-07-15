@@ -22,6 +22,7 @@ interface Session {
   video_url?: string;
   transcripcion?: string;
   analisis_ia?: string;
+  analisis_ia_paciente?: string;
   duracion_minutos?: number;
   tipo_sesion_id: string;
 }
@@ -190,7 +191,7 @@ export default function SesionesAnteriores() {
                               Transcripción
                             </Badge>
                           )}
-                          {session.analisis_ia && (
+                          {session.analisis_ia_paciente && (
                             <Badge variant="secondary" className="flex items-center gap-1">
                               <User className="h-3 w-3" />
                               Análisis IA
@@ -241,7 +242,7 @@ export default function SesionesAnteriores() {
                       )}
 
                       {/* AI Analysis Section */}
-                      {session.analisis_ia && (
+                      {session.analisis_ia_paciente && (
                         <div className="rounded-lg border p-4">
                           <h3 className="flex items-center gap-2 font-semibold mb-3">
                             <User className="h-5 w-5" />
@@ -249,14 +250,14 @@ export default function SesionesAnteriores() {
                           </h3>
                           <ScrollArea className="h-64">
                             <div className="whitespace-pre-wrap text-sm text-gray-700 leading-relaxed">
-                              {session.analisis_ia}
+                              {session.analisis_ia_paciente}
                             </div>
                           </ScrollArea>
                         </div>
                       )}
 
                       {/* Empty State */}
-                      {!session.video_url && !session.transcripcion && !session.analisis_ia && (
+                      {!session.video_url && !session.transcripcion && !session.analisis_ia_paciente && (
                         <div className="text-center py-8 text-muted-foreground">
                           <p>No hay contenido adicional disponible para esta sesión.</p>
                         </div>

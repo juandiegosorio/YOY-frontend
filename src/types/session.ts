@@ -32,6 +32,7 @@ export interface Session {
   transcripcion?: string;
   num_voces?: number;
   analisis_ia?: string;
+  analisis_ia_paciente?: string;
   
   // Dynamic fields for custom session types
   campos_datos?: Record<string, any>;
@@ -53,6 +54,7 @@ export interface SessionCreate {
   transcripcion?: string;
   num_voces?: number;
   analisis_ia?: string; // AI-generated session analysis
+  analisis_ia_paciente?: string; // Patient-friendly version of AI analysis
   
   // Dynamic fields for custom session types
   campos_datos?: Record<string, any>;

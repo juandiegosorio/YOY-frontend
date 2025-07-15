@@ -47,7 +47,8 @@ import {
   XCircle,
   Filter,
   X,
-  Edit
+  Edit,
+  User
 } from 'lucide-react';
 import { 
   apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment,
@@ -198,6 +199,7 @@ const PatientDetail = () => {
   // AI Analysis state
   const [isGeneratingAnalysis, setIsGeneratingAnalysis] = useState(false);
   const [analysisPreview, setAnalysisPreview] = useState<string>("");
+  const [patientAnalysisPreview, setPatientAnalysisPreview] = useState<string>("");
 
   // Progress report state
   const [unifiedExercises, setUnifiedExercises] = useState<UnifiedExercise[]>([]);
@@ -239,11 +241,12 @@ const PatientDetail = () => {
     videoFileKey,
     transcriptPreview,
     analysisPreview,
+    patientAnalysisPreview,
     sessionType
   }), [
     asyncSessionTitle, asyncSessionDescription, fecha, numSpeakers,
     notas, temasImportantes, intencion, observaciones,
-    dynamicFieldsData, videoUrl, videoFileKey, transcriptPreview, analysisPreview, sessionType
+    dynamicFieldsData, videoUrl, videoFileKey, transcriptPreview, analysisPreview, patientAnalysisPreview, sessionType
   ]);
 
   // Optimized deep comparison function for form state objects
@@ -450,6 +453,7 @@ const PatientDetail = () => {
     setIsTranscriptLoading(false);
     setNumSpeakers(2); // Reset to default number of speakers
     setAnalysisPreview(""); // Reset analysis preview
+    setPatientAnalysisPreview(""); // Reset patient analysis preview
     
     // Reset video upload component
     if (videoUploadRef.current) {
@@ -696,6 +700,7 @@ const PatientDetail = () => {
         transcripcion: transcriptPreview || undefined,
         num_voces: numSpeakers,
         analisis_ia: analysisPreview || undefined, // Include AI analysis if generated
+        analisis_ia_paciente: patientAnalysisPreview || undefined, // Include patient AI analysis if provided
         
         // Handle session data - custom fields for custom types, legacy fields for legacy types
         ...(sessionTypeData && sessionTypeData.campos && sessionTypeData.campos.length > 0 ? {
@@ -1258,7 +1263,7 @@ const PatientDetail = () => {
             setSessions(updatedSessions);
             
             toast.success("Análisis generado exitosamente", {
-              description: "El análisis de IA ha sido generado y guardado.",
+              description: "El análisis de IA ha sido generado. Puedes editarlo y crear una versión para el paciente.",
               duration: 4000,
             });
           } else {
@@ -1308,12 +1313,14 @@ const PatientDetail = () => {
         try {
           const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
           
-          if (progress.estado === "borrador" && progress.archivo_video_info?.analisis_ia) {
+                       if (progress.estado === "borrador" && progress.archivo_video_info?.analisis_ia) {
             setIsGeneratingAnalysis(false);
             setAnalysisPreview(progress.archivo_video_info.analisis_ia);
+            // Initially populate patient version with the same content
+            setPatientAnalysisPreview(progress.archivo_video_info.analisis_ia);
             
             toast.success("Análisis generado exitosamente", {
-              description: "Revisa el análisis antes de guardar la sesión.",
+              description: "Revisa y edita ambas versiones del análisis antes de guardar la sesión.",
               duration: 4000,
             });
           } else if (progress.estado === "fallido") {
@@ -1486,7 +1493,8 @@ const PatientDetail = () => {
         // Include video/transcript data if available
         video_url: videoUrl || undefined,
         transcripcion: transcriptPreview || undefined,
-        analisis_ia: analysisPreview || undefined
+        analisis_ia: analysisPreview || undefined,
+        analisis_ia_paciente: patientAnalysisPreview || undefined
       };
 
       // Preserve existing video info from database, don't overwrite it
@@ -1617,6 +1625,14 @@ const PatientDetail = () => {
           setAnalysisPreview(transcriptInfo.analysis);
         }
         
+        // Load patient analysis if available (from draft data)
+        if (draft.analisis_ia_paciente) {
+          setPatientAnalysisPreview(draft.analisis_ia_paciente);
+        } else if (transcriptInfo.analysis) {
+          // If no patient analysis but has original analysis, populate patient version
+          setPatientAnalysisPreview(transcriptInfo.analysis);
+        }
+        
         console.log('✅ Loaded video/transcript/analysis from draft:', {
           hasVideo: !!videoInfo?.videoUrl,
           videoUrl: videoInfo?.videoUrl,
@@ -1660,6 +1676,7 @@ const PatientDetail = () => {
         videoFileKey: videoInfo?.fileKey || '',
         transcriptPreview: transcriptInfo.scriptText || transcriptInfo.transcript || '',
         analysisPreview: transcriptInfo.analysis || '',
+        patientAnalysisPreview: draft.analisis_ia_paciente || '',
         sessionType: draft.tipo_sesion_id || 'psicoterapia'
       };
       lastSavedState.current = newFormState;
@@ -1681,6 +1698,7 @@ const PatientDetail = () => {
     resetAllFields();
     setAsyncSessionTitle('');
     setAsyncSessionDescription('');
+    setPatientAnalysisPreview('');
     
     // Reset the saved state
     lastSavedState.current = null;
@@ -2323,15 +2341,36 @@ const PatientDetail = () => {
                             Análisis de IA
                           </h4>
                           {selectedSession.analisis_ia ? (
-                            <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg">
-                              <div className="prose prose-sm max-w-none">
-                                <div 
-                                  className="text-sm leading-relaxed whitespace-pre-wrap"
-                                  dangerouslySetInnerHTML={{ 
-                                    __html: selectedSession.analisis_ia.replace(/\n/g, '<br/>') 
-                                  }}
-                                />
+                            <div className="space-y-4">
+                              <div>
+                                <h5 className="font-medium mb-2 text-gray-700">Análisis Original (Solo para Terapeuta)</h5>
+                                <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg">
+                                  <div className="prose prose-sm max-w-none">
+                                    <div 
+                                      className="text-sm leading-relaxed whitespace-pre-wrap"
+                                      dangerouslySetInnerHTML={{ 
+                                        __html: selectedSession.analisis_ia.replace(/\n/g, '<br/>') 
+                                      }}
+                                    />
+                                  </div>
+                                </div>
                               </div>
+                              
+                              {selectedSession.analisis_ia_paciente && (
+                                <div>
+                                  <h5 className="font-medium mb-2 text-gray-700">Análisis para Paciente</h5>
+                                  <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
+                                    <div className="prose prose-sm max-w-none">
+                                      <div 
+                                        className="text-sm leading-relaxed whitespace-pre-wrap"
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: selectedSession.analisis_ia_paciente.replace(/\n/g, '<br/>') 
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
@@ -2926,27 +2965,46 @@ const PatientDetail = () => {
                       </div>
                       
                       {analysisPreview ? (
-                        <div className="space-y-2">
-                          <Textarea
-                            value={analysisPreview}
-                            onChange={(e) => setAnalysisPreview(e.target.value)}
-                            placeholder="Análisis de IA de la sesión..."
-                            className="min-h-[150px]"
-                            disabled={sessionFormLoading}
-                          />
-                          <div className="text-xs text-gray-600">
-                            Este análisis se guardará automáticamente con la sesión.
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label className="text-sm font-semibold">Análisis Original (Solo para Terapeuta)</Label>
+                            <Textarea
+                              value={analysisPreview}
+                              onChange={(e) => setAnalysisPreview(e.target.value)}
+                              placeholder="Análisis de IA de la sesión..."
+                              className="min-h-[120px]"
+                              disabled={sessionFormLoading}
+                            />
+                            <div className="text-xs text-gray-600">
+                              Esta es la versión original del análisis que solo verás tú.
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-2">
+                            <Label className="text-sm font-semibold">Análisis para el Paciente</Label>
+                            <Textarea
+                              value={patientAnalysisPreview}
+                              onChange={(e) => setPatientAnalysisPreview(e.target.value)}
+                              placeholder="Edita esta versión para que sea más comprensible para el paciente..."
+                              className="min-h-[120px]"
+                              disabled={sessionFormLoading}
+                            />
+                            <div className="text-xs text-gray-600">
+                              Esta versión será la única visible para el paciente.
+                            </div>
                           </div>
                         </div>
                       ) : (
                         <div className="bg-gray-50 border border-gray-200 p-4 rounded-lg">
                           <p className="text-sm text-gray-600">
-                            Genera un análisis profesional de esta sesión utilizando IA basado en la transcripción y los datos de la sesión.
+                            Genera un análisis profesional de esta sesión utilizando IA basado en la transcripción y los datos de la sesión. El análisis se creará en dos versiones: una original para ti y otra editada para el paciente.
                           </p>
                         </div>
                       )}
                     </div>
                   )}
+                  
+
                 </div>
               </CardContent>
             </Card>
@@ -4220,7 +4278,7 @@ const PatientDetail = () => {
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="edit-analisis">Análisis de IA</Label>
+                <Label htmlFor="edit-analisis">Análisis de IA (Original)</Label>
                 <Textarea
                   id="edit-analisis"
                   defaultValue={editingSession.analisis_ia || ''}
@@ -4228,6 +4286,20 @@ const PatientDetail = () => {
                   disabled={isSessionActionLoading}
                   rows={6}
                 />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-analisis-paciente">Análisis de IA para Paciente</Label>
+                <Textarea
+                  id="edit-analisis-paciente"
+                  defaultValue={editingSession.analisis_ia_paciente || ''}
+                  placeholder="Versión del análisis editada para el paciente..."
+                  disabled={isSessionActionLoading}
+                  rows={6}
+                />
+                <p className="text-xs text-gray-600">
+                  Esta versión será la única visible para el paciente.
+                </p>
               </div>
             </div>
           )}
@@ -4250,6 +4322,7 @@ const PatientDetail = () => {
                   const observacionesInput = document.getElementById('edit-observaciones') as HTMLTextAreaElement;
                   const transcripcionInput = document.getElementById('edit-transcripcion') as HTMLTextAreaElement;
                   const analisisInput = document.getElementById('edit-analisis') as HTMLTextAreaElement;
+                  const analisisPacienteInput = document.getElementById('edit-analisis-paciente') as HTMLTextAreaElement;
                   
                   const updatedData = {
                     ...editingSession,
@@ -4259,7 +4332,8 @@ const PatientDetail = () => {
                     intencion: intencionInput.value,
                     observaciones: observacionesInput.value,
                     transcripcion: transcripcionInput.value,
-                    analisis_ia: analisisInput.value
+                    analisis_ia: analisisInput.value,
+                    analisis_ia_paciente: analisisPacienteInput.value
                   };
                   
                   handleUpdateSession(updatedData);
