@@ -4207,6 +4207,28 @@ const PatientDetail = () => {
                   rows={3}
                 />
               </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-transcripcion">Transcripción</Label>
+                <Textarea
+                  id="edit-transcripcion"
+                  defaultValue={editingSession.transcripcion || ''}
+                  placeholder="Transcripción de la sesión..."
+                  disabled={isSessionActionLoading}
+                  rows={6}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-analisis">Análisis de IA</Label>
+                <Textarea
+                  id="edit-analisis"
+                  defaultValue={editingSession.analisis_ia || ''}
+                  placeholder="Análisis generado por IA..."
+                  disabled={isSessionActionLoading}
+                  rows={6}
+                />
+              </div>
             </div>
           )}
           
@@ -4221,12 +4243,13 @@ const PatientDetail = () => {
             <Button 
               onClick={() => {
                 if (editingSession) {
-                  const formData = new FormData();
                   const fechaInput = document.getElementById('edit-fecha') as HTMLInputElement;
                   const notasInput = document.getElementById('edit-notas') as HTMLTextAreaElement;
                   const temasInput = document.getElementById('edit-temas') as HTMLTextAreaElement;
                   const intencionInput = document.getElementById('edit-intencion') as HTMLTextAreaElement;
                   const observacionesInput = document.getElementById('edit-observaciones') as HTMLTextAreaElement;
+                  const transcripcionInput = document.getElementById('edit-transcripcion') as HTMLTextAreaElement;
+                  const analisisInput = document.getElementById('edit-analisis') as HTMLTextAreaElement;
                   
                   const updatedData = {
                     ...editingSession,
@@ -4234,7 +4257,9 @@ const PatientDetail = () => {
                     notas: notasInput.value,
                     temas_importantes: temasInput.value,
                     intencion: intencionInput.value,
-                    observaciones: observacionesInput.value
+                    observaciones: observacionesInput.value,
+                    transcripcion: transcripcionInput.value,
+                    analisis_ia: analisisInput.value
                   };
                   
                   handleUpdateSession(updatedData);
