@@ -2102,10 +2102,50 @@ const PatientDetail = () => {
                       {/* Video URL Section */}
                       {selectedSession.video_url && (
                         <div>
-                          <h4 className="font-semibold mb-2 flex items-center">
-                            <Video className="w-4 h-4 mr-2" />
-                            Video de la Sesión
-                          </h4>
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="font-semibold flex items-center">
+                              <Video className="w-4 h-4 mr-2" />
+                              Video de la Sesión
+                            </h4>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  const response = await apiGet(`/sesiones/${selectedSession.id}/download-video`) as {
+                                    download_url: string;
+                                    filename: string;
+                                    message: string;
+                                  };
+                                  
+                                  // Create a temporary link and trigger download
+                                  const link = document.createElement('a');
+                                  link.href = response.download_url;
+                                  link.download = response.filename;
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                  
+                                  toast.success("Descarga iniciada", {
+                                    description: `Descargando ${response.filename}`,
+                                    duration: 3000,
+                                  });
+                                } catch (error) {
+                                  console.error('Error downloading video:', error);
+                                  toast.error("Error al descargar el video", {
+                                    description: "Por favor intenta de nuevo",
+                                    duration: 4000,
+                                  });
+                                }
+                              }}
+                              className="flex items-center gap-2"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                              </svg>
+                              Descargar
+                            </Button>
+                          </div>
                           <FilePreview
                             url={selectedSession.video_url}
                             title="Video de la Sesión"

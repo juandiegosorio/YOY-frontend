@@ -223,30 +223,7 @@ export default function SesionesAnteriores() {
                     </div>
                   ) : (
                     <div className="grid gap-4" onClick={() => fetchSessionDetail(session.id)}>
-                      {/* Video Section */}
-                      {session.video_url && (
-                        <div className="rounded-lg border p-4">
-                          <h3 className="flex items-center gap-2 font-semibold mb-3">
-                            <Video className="h-5 w-5" />
-                            Grabación de la Sesión
-                          </h3>
-                          <div className="bg-gray-50 rounded-lg p-6 text-center">
-                            <div className="mb-4">
-                              <Video className="h-12 w-12 text-gray-400 mx-auto mb-2" />
-                              <p className="text-sm text-gray-600 mb-4">
-                                El video de esta sesión está disponible en Google Drive
-                              </p>
-                            </div>
-                            <Button
-                              onClick={() => window.open(session.video_url, '_blank')}
-                              className="bg-blue-600 hover:bg-blue-700 text-white"
-                            >
-                              <ExternalLink className="h-4 w-4 mr-2" />
-                              Ver Video en Google Drive
-                            </Button>
-                          </div>
-                        </div>
-                      )}
+                      {/* Video Section - Removed Google Drive integration */}
 
                       {/* Transcription Section */}
                       {session.transcripcion && (
