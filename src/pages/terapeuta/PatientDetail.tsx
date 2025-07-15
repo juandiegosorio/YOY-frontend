@@ -301,6 +301,7 @@ const PatientDetail = () => {
   const handleVideoUploaded = async (uploadedVideoUrl: string, fileKey: string) => {
     setVideoUrl(uploadedVideoUrl);
     setVideoFileKey(fileKey);
+    setIsVideoUploading(false); // Enable save button immediately after upload
     
     // Save video URL to draft immediately when upload completes
     if (currentDraftId) {
@@ -331,33 +332,46 @@ const PatientDetail = () => {
       const response = await apiPost(`/sesiones-asincronas/start-transcription/${currentDraftId}`, {});
       
       toast.success("Transcripción iniciada en segundo plano", {
-        description: "Puedes cerrar la página, el proceso continuará automáticamente"
+        description: "La transcripción aparecerá automáticamente cuando esté lista. Puedes guardar la sesión mientras tanto."
       });
 
-      // Start polling for progress (call after current execution)
-      setTimeout(() => {
-        const pollFn = async () => {
-          if (!currentDraftId) return;
-                     try {
-             const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
-             
-             if (progress.estado === "completado" || progress.estado === "fallido") {
-               setIsTranscriptLoading(false);
-               if (progress.estado === "completado" && progress.archivo_video_info?.transcript) {
-                 setTranscriptPreview(progress.archivo_video_info.transcript);
-               }
-               return; // Stop polling
-             }
-            
-            // Continue polling if still in progress
-            setTimeout(pollFn, 3000);
-          } catch (error) {
-            console.error('Error polling progress:', error);
+      // Start polling for progress
+      const pollFn = async () => {
+        if (!currentDraftId) {
+          setIsTranscriptLoading(false);
+          return;
+        }
+        
+        try {
+          const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
+          
+          if (progress.estado === "completado" || progress.estado === "fallido") {
             setIsTranscriptLoading(false);
+            
+            if (progress.estado === "completado" && progress.archivo_video_info?.transcript) {
+              setTranscriptPreview(progress.archivo_video_info.transcript);
+              toast.success("Transcripción completada", {
+                description: "La transcripción ha sido generada y está disponible para revisión."
+              });
+            } else if (progress.estado === "fallido") {
+              toast.error("Error en la transcripción", {
+                description: progress.mensaje_error || "La transcripción falló. Puedes intentar nuevamente."
+              });
+            }
+            return; // Stop polling
           }
-        };
-        pollFn();
-      }, 1000);
+          
+          // Continue polling if still in progress
+          setTimeout(pollFn, 3000);
+        } catch (error) {
+          console.error('Error polling progress:', error);
+          setIsTranscriptLoading(false);
+          toast.error("Error al verificar el progreso de la transcripción");
+        }
+      };
+      
+      // Start polling after a short delay
+      setTimeout(pollFn, 2000);
       
     } catch (error) {
       console.error('Error starting background transcription:', error);
@@ -2837,17 +2851,27 @@ const PatientDetail = () => {
                   
                   {/* Video Upload Status */}
                   {videoUrl && (
-                    <div className="flex items-center space-x-2 text-sm text-green-600">
-                      <CheckCircle className="w-4 h-4" />
-                      <span>Video subido correctamente</span>
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2 text-sm text-green-800">
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Video subido correctamente</span>
+                      </div>
+                      <p className="text-xs text-green-600 mt-1">
+                        Puedes guardar la sesión ahora o generar la transcripción automática primero.
+                      </p>
                     </div>
                   )}
                   
                   {/* Transcription Loading */}
                   {isTranscriptLoading && (
-                    <div className="flex items-center space-x-2 text-sm text-blue-600">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Generando transcripción automática...</span>
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2 text-sm text-blue-800">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Generando transcripción automática en segundo plano...</span>
+                      </div>
+                      <p className="text-xs text-blue-600 mt-1">
+                        La transcripción aparecerá automáticamente cuando esté lista. Puedes guardar la sesión mientras tanto.
+                      </p>
                     </div>
                   )}
                   
@@ -2944,7 +2968,7 @@ const PatientDetail = () => {
               <Button
                 className="flex-1"
                 onClick={handleCreateSessionWithDraftCleanup}
-                disabled={sessionFormLoading || isVideoUploading || isTranscriptLoading || !sessionType}
+                disabled={sessionFormLoading || isVideoUploading || !sessionType}
               >
                 {sessionFormLoading ? (
                   <>
@@ -2956,15 +2980,11 @@ const PatientDetail = () => {
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Subiendo video...
                   </>
-                ) : isTranscriptLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Generando transcripción...
-                  </>
                 ) : (
                   <>
                     <Save className="h-4 w-4 mr-2" />
                     {currentDraftId ? 'Finalizar y Guardar Sesión' : 'Guardar Sesión'}
+                    {isTranscriptLoading && ' (Transcripción en progreso)'}
                   </>
                 )}
               </Button>
