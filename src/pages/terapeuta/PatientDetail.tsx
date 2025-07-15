@@ -46,7 +46,8 @@ import {
   CheckCircle,
   XCircle,
   Filter,
-  X
+  X,
+  Edit
 } from 'lucide-react';
 import { 
   apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment,
@@ -135,6 +136,13 @@ const PatientDetail = () => {
   const [customSessionTypes, setCustomSessionTypes] = useState<TipoSesion[]>([]);
   const [selectedSessionType, setSelectedSessionType] = useState<TipoSesion | null>(null);
   const [dynamicFieldsData, setDynamicFieldsData] = useState<Record<string, any>>({});
+
+  // Session edit/delete state
+  const [isEditSessionOpen, setIsEditSessionOpen] = useState(false);
+  const [isDeleteSessionOpen, setIsDeleteSessionOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<Session | null>(null);
+  const [deletingSession, setDeletingSession] = useState<Session | null>(null);
+  const [isSessionActionLoading, setIsSessionActionLoading] = useState(false);
 
   // Exercise detail state
   const [selectedExerciseDetail, setSelectedExerciseDetail] = useState<Exercise | null>(null);
@@ -1123,6 +1131,76 @@ const PatientDetail = () => {
     setSelectedSession(session);
   };
 
+  // Handle session deletion
+  const handleDeleteSession = async (session: Session) => {
+    if (!session.id) return;
+    
+    setIsSessionActionLoading(true);
+    try {
+      await apiDelete(`/sesiones/${session.id}`);
+      
+      // Remove session from local state
+      setSessions(sessions.filter(s => s.id !== session.id));
+      
+      // Clear selected session if it was the deleted one
+      if (selectedSession?.id === session.id) {
+        setSelectedSession(null);
+      }
+      
+      toast.success("Sesión eliminada correctamente");
+      setIsDeleteSessionOpen(false);
+      setDeletingSession(null);
+      
+    } catch (error) {
+      console.error('Error deleting session:', error);
+      toast.error("Error al eliminar la sesión");
+    } finally {
+      setIsSessionActionLoading(false);
+    }
+  };
+
+  // Handle session update
+  const handleUpdateSession = async (updatedData: Partial<Session>) => {
+    if (!editingSession?.id) return;
+    
+    setIsSessionActionLoading(true);
+    try {
+      const updatedSession = await apiPut<Session>(`/sesiones/${editingSession.id}`, updatedData);
+      
+      // Update session in local state
+      setSessions(sessions.map(s => s.id === editingSession.id ? updatedSession : s));
+      
+      // Update selected session if it was the updated one
+      if (selectedSession?.id === editingSession.id) {
+        setSelectedSession(updatedSession);
+      }
+      
+      toast.success("Sesión actualizada correctamente");
+      setIsEditSessionOpen(false);
+      setEditingSession(null);
+      
+    } catch (error) {
+      console.error('Error updating session:', error);
+      toast.error("Error al actualizar la sesión");
+    } finally {
+      setIsSessionActionLoading(false);
+    }
+  };
+
+  // Open edit session dialog
+  const handleEditSessionClick = (session: Session, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent session selection
+    setEditingSession(session);
+    setIsEditSessionOpen(true);
+  };
+
+  // Open delete session dialog
+  const handleDeleteSessionClick = (session: Session, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent session selection
+    setDeletingSession(session);
+    setIsDeleteSessionOpen(true);
+  };
+
   // Handle file upload completion for exercises
   const handleExerciseFileUploadComplete = (fileUrl: string, fileId: string, fileName: string) => {
     setNewExercise(prev => ({
@@ -1966,9 +2044,29 @@ const PatientDetail = () => {
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-center text-sm text-gray-500">
-                            <Clock className="w-4 h-4 mr-1" />
-                            {new Date(session.fecha).toLocaleDateString()}
+                          <div className="flex items-center space-x-2">
+                            <div className="flex items-center text-sm text-gray-500 mr-2">
+                              <Clock className="w-4 h-4 mr-1" />
+                              {new Date(session.fecha).toLocaleDateString()}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => handleEditSessionClick(session, e)}
+                              className="p-2 h-8 w-8 hover:bg-blue-100 hover:text-blue-600"
+                              title="Editar sesión"
+                            >
+                              <Settings className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => handleDeleteSessionClick(session, e)}
+                              className="p-2 h-8 w-8 hover:bg-red-100 hover:text-red-600"
+                              title="Eliminar sesión"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -4019,6 +4117,183 @@ const PatientDetail = () => {
             </Button>
             <Button onClick={handleAssignModule}>
               Asignar Módulo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Session Dialog */}
+      <Dialog open={isEditSessionOpen} onOpenChange={setIsEditSessionOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar Sesión #{editingSession?.numero_sesion}</DialogTitle>
+            <DialogDescription>
+              Modifica los detalles de la sesión para {patient.nombre} {patient.apellido}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {editingSession && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-fecha">Fecha</Label>
+                <Input
+                  id="edit-fecha"
+                  type="date"
+                  defaultValue={editingSession.fecha ? new Date(editingSession.fecha).toISOString().split('T')[0] : ''}
+                  disabled={isSessionActionLoading}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-notas">Notas</Label>
+                <Textarea
+                  id="edit-notas"
+                  defaultValue={editingSession.notas || ''}
+                  placeholder="Notas de la sesión..."
+                  disabled={isSessionActionLoading}
+                  rows={3}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-temas">Temas Importantes</Label>
+                <Textarea
+                  id="edit-temas"
+                  defaultValue={editingSession.temas_importantes || ''}
+                  placeholder="Temas importantes tratados..."
+                  disabled={isSessionActionLoading}
+                  rows={3}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-intencion">Intención</Label>
+                <Textarea
+                  id="edit-intencion"
+                  defaultValue={editingSession.intencion || ''}
+                  placeholder="Intención de la sesión..."
+                  disabled={isSessionActionLoading}
+                  rows={3}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-observaciones">Observaciones</Label>
+                <Textarea
+                  id="edit-observaciones"
+                  defaultValue={editingSession.observaciones || ''}
+                  placeholder="Observaciones adicionales..."
+                  disabled={isSessionActionLoading}
+                  rows={3}
+                />
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsEditSessionOpen(false)}
+              disabled={isSessionActionLoading}
+            >
+              Cancelar
+            </Button>
+            <Button 
+              onClick={() => {
+                if (editingSession) {
+                  const formData = new FormData();
+                  const fechaInput = document.getElementById('edit-fecha') as HTMLInputElement;
+                  const notasInput = document.getElementById('edit-notas') as HTMLTextAreaElement;
+                  const temasInput = document.getElementById('edit-temas') as HTMLTextAreaElement;
+                  const intencionInput = document.getElementById('edit-intencion') as HTMLTextAreaElement;
+                  const observacionesInput = document.getElementById('edit-observaciones') as HTMLTextAreaElement;
+                  
+                  const updatedData = {
+                    ...editingSession,
+                    fecha: fechaInput.value,
+                    notas: notasInput.value,
+                    temas_importantes: temasInput.value,
+                    intencion: intencionInput.value,
+                    observaciones: observacionesInput.value
+                  };
+                  
+                  handleUpdateSession(updatedData);
+                }
+              }}
+              disabled={isSessionActionLoading}
+            >
+              {isSessionActionLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Actualizando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  Guardar Cambios
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Session Dialog */}
+      <Dialog open={isDeleteSessionOpen} onOpenChange={setIsDeleteSessionOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar Sesión</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro de que quieres eliminar esta sesión? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {deletingSession && (
+            <div className="py-4">
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <div className="flex items-center space-x-2">
+                  <XCircle className="w-5 h-5 text-red-600" />
+                  <div>
+                    <div className="font-medium text-red-800">
+                      Sesión #{deletingSession.numero_sesion}
+                    </div>
+                    <div className="text-sm text-red-600">
+                      {getSessionTypeInfo(deletingSession).name} - {new Date(deletingSession.fecha).toLocaleDateString()}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsDeleteSessionOpen(false)}
+              disabled={isSessionActionLoading}
+            >
+              Cancelar
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={() => {
+                if (deletingSession) {
+                  handleDeleteSession(deletingSession);
+                }
+              }}
+              disabled={isSessionActionLoading}
+            >
+              {isSessionActionLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Eliminando...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Eliminar Sesión
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

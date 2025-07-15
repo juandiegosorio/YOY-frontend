@@ -7,13 +7,10 @@ import {
   Image as ImageIcon, 
   Video, 
   VolumeX,
-  AlertCircle,
-  Maximize2,
-  Minimize2
+  AlertCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 
 interface FilePreviewProps {
@@ -35,13 +32,13 @@ const FilePreview: React.FC<FilePreviewProps> = ({
   showControls = true,
   compact = false
 }) => {
-  const [isFullscreen, setIsFullscreen] = useState(false);
+
 
   if (!url) {
     return null;
   }
 
-  const renderPreviewContent = (isFullscreenMode = false) => {
+  const renderPreviewContent = () => {
     // Check if this is an S3 URL (videos stored in S3)
     const isS3Url = url.startsWith('/aws-s3/files/');
     
@@ -74,25 +71,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({
   };
 
   const renderControls = () => {
-    if (!showControls) return null;
-
-    // Only show fullscreen button for S3 URLs that can be previewed
-    const isS3Url = url.startsWith('/aws-s3/files/');
-    if (isS3Url) {
-      return (
-        <div className="flex items-center space-x-2 mt-4">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => setIsFullscreen(true)}
-          >
-            <Maximize2 className="h-4 w-4 mr-2" />
-            Pantalla completa
-          </Button>
-        </div>
-      );
-    }
-
+    // No controls needed anymore - fullscreen button removed
     return null;
   };
 
@@ -132,29 +111,8 @@ const FilePreview: React.FC<FilePreviewProps> = ({
           </div>
         )}
         
-        {renderPreviewContent(false)}
+        {renderPreviewContent()}
         {renderControls()}
-
-        {/* Fullscreen Dialog */}
-        <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-          <DialogContent className="max-w-7xl w-[95vw] h-[95vh] p-2">
-            <DialogHeader className="pb-2">
-              <DialogTitle className="flex items-center justify-between text-lg">
-                <span>{title || filename || 'Vista previa del archivo'}</span>
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  onClick={() => setIsFullscreen(false)}
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </Button>
-              </DialogTitle>
-            </DialogHeader>
-            <div className="flex-1 h-full overflow-hidden">
-              {renderPreviewContent(true)}
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     );
   }
@@ -174,30 +132,9 @@ const FilePreview: React.FC<FilePreviewProps> = ({
       )}
       
       <CardContent>
-        {renderPreviewContent(false)}
+        {renderPreviewContent()}
         {renderControls()}
       </CardContent>
-
-      {/* Fullscreen Dialog */}
-      <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-        <DialogContent className="max-w-7xl w-[95vw] h-[95vh] p-2">
-          <DialogHeader className="pb-2">
-            <DialogTitle className="flex items-center justify-between text-lg">
-              <span>{title || filename || 'Vista previa del archivo'}</span>
-              <Button 
-                variant="ghost" 
-                size="sm"
-                onClick={() => setIsFullscreen(false)}
-              >
-                <Minimize2 className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 h-full overflow-hidden">
-            {renderPreviewContent(true)}
-          </div>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 };
