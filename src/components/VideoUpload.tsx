@@ -190,10 +190,10 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
       return 'Por favor selecciona un archivo de video válido (MP4, AVI, MOV, WMV)';
     }
 
-    // Check file size (limit to 2GB)
-    const maxSize = 2 * 1024 * 1024 * 1024; // 2GB
+    // Check file size (limit to 10GB for very large files)
+    const maxSize = 10 * 1024 * 1024 * 1024; // 10GB
     if (file.size > maxSize) {
-      return 'El archivo es demasiado grande. El tamaño máximo es 2GB';
+      return 'El archivo es demasiado grande. El tamaño máximo es 10GB';
     }
 
     return null;
@@ -563,7 +563,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
               Arrastra un video aquí o haz clic para seleccionar
             </p>
             <p className="text-sm text-gray-500">
-              Formatos soportados: MP4, AVI, MOV, WMV (máx. 2GB)
+              Formatos soportados: MP4, AVI, MOV, WMV (máx. 10GB)
             </p>
             <p className="text-xs text-blue-600 mt-2">
               Primero se subirá a S3, luego podrás generar la transcripción
