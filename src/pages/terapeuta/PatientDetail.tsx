@@ -1871,9 +1871,10 @@ const PatientDetail = () => {
       await originalCreateSession();
       
       // If session creation was successful and we have a current draft, delete it
+      // but preserve the video since the session was saved successfully
       if (currentDraftId) {
         try {
-          await cancelSessionDraft(currentDraftId);
+          await cancelSessionDraft(currentDraftId, true); // preserveVideo = true
           setCurrentDraftId(null);
           // Remove draft from local state instead of refetching
           setSessionDrafts(prevDrafts => prevDrafts.filter(d => d.draft_id !== currentDraftId));

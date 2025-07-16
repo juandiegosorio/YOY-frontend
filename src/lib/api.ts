@@ -423,8 +423,9 @@ export const getProcessingProgress = async (draftId: string): Promise<ProgresoRe
   return apiGet<ProgresoResponse>(`/sesiones-asincronas/progress/${draftId}`);
 };
 
-export const cancelSessionDraft = async (draftId: string): Promise<{ message: string }> => {
-  return apiDelete<{ message: string }>(`/sesiones-asincronas/drafts/${draftId}`);
+export const cancelSessionDraft = async (draftId: string, preserveVideo: boolean = false): Promise<{ message: string }> => {
+  const queryParams = preserveVideo ? `?preserve_video=true` : '';
+  return apiDelete<{ message: string }>(`/sesiones-asincronas/drafts/${draftId}${queryParams}`);
 };
 
 export const startAsyncProcessing = async (draftId: string, file: File): Promise<{ message: string }> => {
