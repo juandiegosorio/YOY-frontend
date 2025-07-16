@@ -338,8 +338,8 @@ const PatientDetail = () => {
         description: "La transcripción aparecerá automáticamente cuando esté lista. Puedes guardar la sesión mientras tanto."
       });
 
-      // Start polling for progress
-      const pollFn = async () => {
+      // Start polling for progress - SAME PATTERN AS AI ANALYSIS
+      const pollTranscription = async () => {
         if (!currentDraftId) {
           setIsTranscriptLoading(false);
           return;
@@ -348,33 +348,36 @@ const PatientDetail = () => {
         try {
           const progress: ProgresoResponse = await apiGet(`/sesiones-asincronas/progress/${currentDraftId}`);
           
-          if (progress.estado === "completado" || progress.estado === "fallido") {
+          if (progress.estado === "borrador" && (progress.archivo_video_info?.script_text || progress.archivo_video_info?.transcript)) {
+            // Transcription completed - update form immediately like AI analysis does
             setIsTranscriptLoading(false);
+            // Prioritize script_text (with diarization) over plain transcript
+            const transcriptToShow = progress.archivo_video_info.script_text || progress.archivo_video_info.transcript || '';
+            setTranscriptPreview(transcriptToShow);
             
-            if (progress.estado === "completado" && progress.archivo_video_info?.transcript) {
-              setTranscriptPreview(progress.archivo_video_info.transcript);
-              toast.success("Transcripción completada", {
-                description: "La transcripción ha sido generada y está disponible para revisión."
-              });
-            } else if (progress.estado === "fallido") {
-              toast.error("Error en la transcripción", {
-                description: progress.mensaje_error || "La transcripción falló. Puedes intentar nuevamente."
-              });
-            }
-            return; // Stop polling
+            toast.success("Transcripción completada", {
+              description: "La transcripción ha sido generada y está disponible para revisión.",
+              duration: 4000,
+            });
+          } else if (progress.estado === "fallido") {
+            setIsTranscriptLoading(false);
+            toast.error("Error en la transcripción", {
+              description: progress.mensaje_error || "La transcripción falló. Puedes intentar nuevamente.",
+              duration: 4000,
+            });
+          } else {
+            // Continue polling if still in progress
+            setTimeout(pollTranscription, 3000);
           }
-          
-          // Continue polling if still in progress
-          setTimeout(pollFn, 3000);
         } catch (error) {
-          console.error('Error polling progress:', error);
+          console.error('Error polling transcription progress:', error);
           setIsTranscriptLoading(false);
           toast.error("Error al verificar el progreso de la transcripción");
         }
       };
       
       // Start polling after a short delay
-      setTimeout(pollFn, 2000);
+      setTimeout(pollTranscription, 2000);
       
     } catch (error) {
       console.error('Error starting background transcription:', error);
@@ -1531,7 +1534,7 @@ const PatientDetail = () => {
   };
 
   // Optimized handleSelectDraft - fast loading with protection against multiple calls
-  const handleSelectDraft = async (draft: ProgresoResponse) => {
+  const handleSelectDraft = async (draft: ProgresoResponse, forceReload: boolean = false) => {
     // Validate draft ID
     if (!draft.draft_id) {
       console.error('Invalid draft ID:', draft);
@@ -1539,8 +1542,8 @@ const PatientDetail = () => {
       return;
     }
     
-    // Early return if already selected or currently loading
-    if (currentDraftId === draft.draft_id) {
+    // Early return if already selected or currently loading (unless forcing reload)
+    if (currentDraftId === draft.draft_id && !forceReload) {
       console.log('📋 Draft already selected, skipping');
       return;
     }
@@ -1550,7 +1553,7 @@ const PatientDetail = () => {
       return;
     }
     
-    console.log('🔍 Selecting draft:', draft.draft_id);
+    console.log('🔍 Selecting draft:', draft.draft_id, forceReload ? '(force reload)' : '');
     setIsLoadingDraft(true);
     
     try {
@@ -1619,6 +1622,7 @@ const PatientDetail = () => {
         
         if (transcriptInfo.scriptText || transcriptInfo.transcript) {
           setTranscriptPreview(transcriptInfo.scriptText || transcriptInfo.transcript || '');
+          setIsTranscriptLoading(false); // Clear loading state when transcript exists
         }
         
         if (transcriptInfo.analysis) {
@@ -1828,6 +1832,24 @@ const PatientDetail = () => {
               return update ? { ...draft, ...update } : draft;
             })
           );
+          
+          // Auto-reload current draft if transcription completed
+          if (currentDraftId) {
+            const currentUpdate = validUpdates.find(p => p && p.draft_id === currentDraftId);
+            if (currentUpdate && 
+                (currentUpdate.estado === 'completado' || currentUpdate.estado === 'fallido') &&
+                (currentUpdate.archivo_video_info?.script_text || currentUpdate.archivo_video_info?.transcript) &&
+                !transcriptPreview) {
+                             // Transcription just completed, reload the current draft
+               console.log('🔄 Auto-reloading draft after transcription completion');
+               const updatedDraft = sessionDrafts.find(d => d.draft_id === currentDraftId);
+               if (updatedDraft) {
+                 // Merge the update to ensure we get the latest script_text
+                 const mergedDraft = { ...updatedDraft, ...currentUpdate };
+                 handleSelectDraft(mergedDraft, true); // Force reload
+               }
+            }
+          }
         }
       } catch (error) {
         console.error('Error polling draft progress:', error);
@@ -2575,15 +2597,47 @@ const PatientDetail = () => {
             <div className="lg:col-span-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Plus className="w-5 h-5 mr-2" />
-                    {currentDraftId ? 'Editando Borrador' : 'Crear Nueva Sesión'} para {patient.nombre} {patient.apellido}
-                  </CardTitle>
-                  {currentDraftId && (
-                    <CardDescription>
-                      Los cambios se guardan automáticamente cada segundo
-                    </CardDescription>
-                  )}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center">
+                        <Plus className="w-5 h-5 mr-2" />
+                        {currentDraftId ? 'Editando Borrador' : 'Crear Nueva Sesión'} para {patient.nombre} {patient.apellido}
+                      </CardTitle>
+                      {currentDraftId && (
+                        <CardDescription>
+                          Los cambios se guardan automáticamente cada segundo
+                        </CardDescription>
+                      )}
+                    </div>
+                    {currentDraftId && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                                                 onClick={async () => {
+                           if (currentDraftId) {
+                             const currentDraft = sessionDrafts.find(d => d.draft_id === currentDraftId);
+                             if (currentDraft) {
+                               await handleSelectDraft(currentDraft, true); // Force reload
+                               toast.success("Borrador actualizado", {
+                                 description: "Los datos más recientes han sido cargados."
+                               });
+                             }
+                           }
+                         }}
+                        disabled={isLoadingDraft || isSavingDraft}
+                        className="flex items-center gap-2"
+                      >
+                        {isLoadingDraft ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                          </svg>
+                        )}
+                        Actualizar
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
               <CardContent>
                 <div className="space-y-4">
