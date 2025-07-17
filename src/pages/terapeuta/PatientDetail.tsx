@@ -1623,10 +1623,14 @@ const PatientDetail = () => {
         if (transcriptInfo.scriptText || transcriptInfo.transcript) {
           setTranscriptPreview(transcriptInfo.scriptText || transcriptInfo.transcript || '');
           setIsTranscriptLoading(false); // Clear loading state when transcript exists
+        } else {
+          setTranscriptPreview('');
         }
         
         if (transcriptInfo.analysis) {
           setAnalysisPreview(transcriptInfo.analysis);
+        } else {
+          setAnalysisPreview('');
         }
         
         // Load patient analysis if available (from draft data)
@@ -1635,6 +1639,8 @@ const PatientDetail = () => {
         } else if (transcriptInfo.analysis) {
           // If no patient analysis but has original analysis, populate patient version
           setPatientAnalysisPreview(transcriptInfo.analysis);
+        } else {
+          setPatientAnalysisPreview('');
         }
         
         console.log('✅ Loaded video/transcript/analysis from draft:', {
@@ -1644,6 +1650,12 @@ const PatientDetail = () => {
           hasTranscript: !!(transcriptInfo.scriptText || transcriptInfo.transcript),
           hasAnalysis: !!transcriptInfo.analysis
         });
+      } else {
+        setVideoUrl('');
+        setVideoFileKey('');
+        setTranscriptPreview('');
+        setAnalysisPreview('');
+        setPatientAnalysisPreview('');
       }
       
       // Set session type specific data
