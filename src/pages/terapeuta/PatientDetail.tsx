@@ -1594,6 +1594,10 @@ const PatientDetail = () => {
         const videoInfo = ResumableVideoUploadService.getVideoInfo(draft.archivo_video_info);
         const transcriptInfo = ResumableVideoUploadService.getTranscriptAndAnalysis(draft.archivo_video_info);
         
+        // Set loading states based on draft.estado
+        setIsTranscriptLoading(draft.estado === 'transcribiendo' || draft.estado === 'procesando');
+        setIsGeneratingAnalysis(draft.estado === 'procesando');
+        
         // Try direct access if getVideoInfo fails
         if (!videoInfo && draft.archivo_video_info.video_url) {
           const videoUrl = draft.archivo_video_info.video_url;
@@ -1656,6 +1660,8 @@ const PatientDetail = () => {
         setTranscriptPreview('');
         setAnalysisPreview('');
         setPatientAnalysisPreview('');
+        setIsTranscriptLoading(false);
+        setIsGeneratingAnalysis(false);
       }
       
       // Set session type specific data
