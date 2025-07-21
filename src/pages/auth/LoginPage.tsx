@@ -26,7 +26,7 @@ export default function LoginPage() {
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
-        const response = await fetch(`${API_URL}/api/auth/google-login`, {
+        const response = await fetch(`${API_URL}/auth/google-login`, {
           method: 'POST',
           headers: createAuthFetchHeaders(),
           body: JSON.stringify({
