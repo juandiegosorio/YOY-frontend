@@ -31,6 +31,7 @@ interface Profile {
     institucion: string;
     año: string;
   }>;
+  foto_perfil: string;
 }
 
 const PerfilTerapeuta = () => {
@@ -45,8 +46,8 @@ const PerfilTerapeuta = () => {
   }, []);
   const fetchProfile = async () => {
     try {
-      const data = await apiGet('/api/terapeuta/perfil');
-      
+      const data = await apiGet('/terapeuta/perfil') as any;
+
       setProfile({
         nombre: data.name || '',
         email: data.email || '',
@@ -56,10 +57,11 @@ const PerfilTerapeuta = () => {
         direccion: data.direccion || '',
         biografia: data.biografia || '',
         estudios: data.estudios || [],
-        certificaciones: data.certificaciones || []
+        certificaciones: data.certificaciones || [],
+        foto_perfil: data.avatar_url || ''
       });
       setEditedProfile({
-        nombre: data.name || '',
+        nombre: data.nombre || '',
         email: data.email || '',
         especialidad: data.especialidad || '',
         licencia: data.licencia || '',
@@ -67,7 +69,8 @@ const PerfilTerapeuta = () => {
         direccion: data.direccion || '',
         biografia: data.biografia || '',
         estudios: data.estudios || [],
-        certificaciones: data.certificaciones || []
+        certificaciones: data.certificaciones || [],
+        foto_perfil: data.avatar_url || ''
       });
     } catch (error) {
       console.error('Error:', error);
@@ -87,15 +90,16 @@ const PerfilTerapeuta = () => {
   };
   const handleSaveProfile = async () => {
     try {
-      const data = await apiPut('/api/terapeuta/perfil', {
+      const data = await apiPut('/terapeuta/perfil', {
         especialidad: editedProfile?.especialidad,
         licencia: editedProfile?.licencia,
         telefono: editedProfile?.telefono,
         direccion: editedProfile?.direccion,
         biografia: editedProfile?.biografia,
         estudios: editedProfile?.estudios,
-        certificaciones: editedProfile?.certificaciones
-      });
+        certificaciones: editedProfile?.certificaciones,
+        foto_perfil: editedProfile?.foto_perfil
+      }) as any;
       
       setProfile({
         ...profile!,
@@ -105,7 +109,8 @@ const PerfilTerapeuta = () => {
         direccion: data.direccion,
         biografia: data.biografia,
         estudios: data.estudios,
-        certificaciones: data.certificaciones
+        certificaciones: data.certificaciones,
+        foto_perfil: data.avatar_url
       });
       setIsEditing(false);
       
@@ -177,7 +182,7 @@ const PerfilTerapeuta = () => {
               <CardHeader className="flex flex-col items-center">
                 <div className="relative">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src={user?.picture || "/placeholder.svg"} alt="Foto de perfil" />
+                    <AvatarImage src={user?.foto_perfil || "/placeholder.svg"} alt="Foto de perfil" />
                     <AvatarFallback className="text-2xl">
                       {profile.nombre.split(' ').map(n => n[0]).join('').toUpperCase()}
                     </AvatarFallback>

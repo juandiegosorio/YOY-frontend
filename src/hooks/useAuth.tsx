@@ -9,6 +9,7 @@ export interface User {
   name?: string;
   role?: 'paciente' | 'terapeuta';
   metadata?: Record<string, string | number | boolean | null | undefined>;
+  foto_perfil?: string;
 }
 
 // Context interface

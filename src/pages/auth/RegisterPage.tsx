@@ -22,7 +22,7 @@ export default function RegisterPage() {
   const googleRegister = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/google-register`, {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/google-register`, {
           method: 'POST',
           headers: createAuthFetchHeaders(),
           body: JSON.stringify({
@@ -70,7 +70,7 @@ export default function RegisterPage() {
     }
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/register/patient`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/register/patient`, {
         method: 'POST',
         headers: createAuthFetchHeaders(),
         body: JSON.stringify({
