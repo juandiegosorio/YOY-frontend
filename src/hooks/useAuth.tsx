@@ -75,7 +75,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!currentToken) return false;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: {
           'Authorization': `Bearer ${currentToken}`,
           'Content-Type': 'application/json'
@@ -108,20 +108,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        // Check localStorage for existing tokens
+        // Always load token from localStorage on mount
         const storedToken = localStorage.getItem('access_token');
         const storedUser = localStorage.getItem('auth_user');
         const storedGoogleToken = localStorage.getItem('google_access_token');
 
-        if (storedToken && storedUser) {
+        if (storedToken) {
           setToken(storedToken);
+        }
+        if (storedUser) {
           const parsedUser = JSON.parse(storedUser);
           setUser(parsedUser);
-          if (storedGoogleToken) {
-            setGoogleAccessTokenState(storedGoogleToken);
-          }
-          
-          // Validate token on app load
+        }
+        if (storedGoogleToken) {
+          setGoogleAccessTokenState(storedGoogleToken);
+        }
+        // Validate token if present
+        if (storedToken) {
           const isValid = await validateToken();
           if (!isValid) {
             console.log('Token validation failed on app load');
@@ -136,7 +139,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } finally {
         setIsLoading(false);
       }
-    };    checkAuth();    // Set up periodic token validation (every 5 minutes)
+    };
+    checkAuth();
+    // Set up periodic token validation (every 5 minutes)
     const interval = setInterval(async () => {
       const currentToken = localStorage.getItem('access_token');
       if (currentToken) {
