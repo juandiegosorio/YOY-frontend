@@ -48,7 +48,8 @@ import {
   Filter,
   X,
   Edit,
-  User
+  User,
+  Menu
 } from 'lucide-react';
 import { 
   apiGet, apiPost, apiDelete, apiPut, formatDateForAPI, ScriptSegment,
@@ -1915,6 +1916,10 @@ const PatientDetail = () => {
     }
   };
 
+  // 1. Add state for sidebar navigation
+  const [activeSection, setActiveSection] = useState<'sessions' | 'new-session' | 'exercises' | 'modules' | 'progress' | 'ai-chat'>('sessions');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   if (loading) {
     return (
       <div className="container mx-auto py-8">
@@ -1939,143 +1944,57 @@ const PatientDetail = () => {
   }
 
   return (
-    <div className="container mx-auto py-8">
-      {/* Header */}
-      <div className="flex items-center mb-8">
-        <Button
-          variant="ghost"
-          onClick={() => navigate('/dashboard/terapeuta/pacientes')}
-          className="mr-4"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Volver a Mis Pacientes
-        </Button>
-        <h1 className="text-3xl font-bold">Detalle del Paciente</h1>
+    <div className="container mx-auto py-8 flex flex-col md:flex-row">
+      {/* Sidebar */}
+      <div className="md:w-64 w-full md:block flex-shrink-0">
+        {/* Mobile Hamburger */}
+        <div className="md:hidden flex items-center mb-4">
+          <Button variant="ghost" onClick={() => setSidebarOpen(!sidebarOpen)} className="mr-2 p-2">
+            <Menu className="w-6 h-6" />
+          </Button>
+          <h1 className="text-2xl font-bold">Detalle del Paciente</h1>
+        </div>
+        {/* Sidebar content */}
+        <nav className={`bg-white border rounded-lg shadow-md md:shadow-none md:border-0 md:rounded-none md:bg-transparent md:sticky md:top-8 z-20 ${sidebarOpen ? 'block' : 'hidden'} md:block`}>
+          <ul className="space-y-2 p-4 md:p-0">
+            <li>
+              <Button variant={activeSection === 'sessions' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('sessions'); setSidebarOpen(false); }}>
+                Sesiones
+              </Button>
+            </li>
+            <li>
+              <Button variant={activeSection === 'new-session' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('new-session'); setSidebarOpen(false); }}>
+                Nueva Sesión
+              </Button>
+            </li>
+            <li>
+              <Button variant={activeSection === 'exercises' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('exercises'); setSidebarOpen(false); }}>
+                Ejercicios
+              </Button>
+            </li>
+            <li>
+              <Button variant={activeSection === 'modules' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('modules'); setSidebarOpen(false); }}>
+                Módulos
+              </Button>
+            </li>
+            <li>
+              <Button variant={activeSection === 'progress' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('progress'); setSidebarOpen(false); }}>
+                Progreso
+              </Button>
+            </li>
+            <li>
+              <Button variant={activeSection === 'ai-chat' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('ai-chat'); setSidebarOpen(false); }}>
+                AI Chat
+              </Button>
+            </li>
+          </ul>
+        </nav>
       </div>
-
-      {/* Patient Info Card */}
-      <Card className="mb-8">
-        <CardContent className="pt-6">
-          <div className="flex items-start space-x-6">
-            <Avatar className="w-20 h-20">
-              <AvatarFallback className="text-lg">
-                {patient.nombre?.[0] || ''}{patient.apellido?.[0] || ''}
-              </AvatarFallback>
-            </Avatar>
-            
-            <div className="flex-1">
-              <div className="flex items-center space-x-4 mb-4">
-                <h2 className="text-2xl font-semibold">
-                  {patient.nombre} {patient.apellido}
-                </h2>
-                <div className="flex space-x-2">
-                  {getSessionCountBadge()}
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div>
-                  <span className="font-medium text-gray-600">Edad:</span>
-                  <div>{patient.edad || 'N/A'}</div>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Estado Civil:</span>
-                  <div>{patient.estado_civil || 'N/A'}</div>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Profesión:</span>
-                  <div>{patient.profesion_ocupacion || 'N/A'}</div>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Escolaridad:</span>
-                  <div>{patient.nivel_escolaridad || 'N/A'}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Patient Metrics Card */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <Clock className="w-5 h-5 mr-2" />
-            Métricas de Terapia
-          </CardTitle>
-          <CardDescription>
-            Estadísticas del progreso terapéutico
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600 mb-1">
-                {getPatientMetrics().sessionCount}
-              </div>
-              <div className="text-sm text-gray-600">
-                Total de Sesiones
-              </div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600 mb-1">
-                {getPatientMetrics().totalMinutes > 0 ? getPatientMetrics().formattedTotalTime : '0m'}
-              </div>
-              <div className="text-sm text-gray-600">
-                Tiempo Total de Terapia
-              </div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600 mb-1">
-                {getPatientMetrics().patientCreationDate 
-                  ? new Date(getPatientMetrics().patientCreationDate!).toLocaleDateString('es-ES', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric'
-                    })
-                  : 'N/A'
-                }
-              </div>
-              <div className="text-sm text-gray-600">
-                Fecha de Registro
-              </div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600 mb-1">
-                {getPatientMetrics().lastSessionDate 
-                  ? new Date(getPatientMetrics().lastSessionDate!).toLocaleDateString('es-ES', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric'
-                    })
-                  : 'N/A'
-                }
-              </div>
-              <div className="text-sm text-gray-600">
-                Última Sesión
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Patient Tabs */}
-      <Tabs defaultValue="sessions" className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
-          <TabsTrigger value="sessions">Sesiones</TabsTrigger>
-          <TabsTrigger value="new-session">Nueva Sesión</TabsTrigger>
-          <TabsTrigger value="exercises">Ejercicios</TabsTrigger>
-          <TabsTrigger value="modules">Módulos</TabsTrigger>
-          <TabsTrigger value="progress">Progreso</TabsTrigger>
-          <TabsTrigger value="ai-chat">AI Chat</TabsTrigger>
-        </TabsList>
-        
-        {/* Sessions Tab */}
-        <TabsContent value="sessions" className="mt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Main content */}
+      <div className="flex-1 md:ml-8 mt-6 md:mt-0">
+        {activeSection === 'sessions' && (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Sessions List */}
             <Card>
               <CardHeader>
@@ -2464,11 +2383,11 @@ const PatientDetail = () => {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
-
-        {/* New Session Tab */}
-        <TabsContent value="new-session" className="mt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          </>
+        )}
+        {activeSection === 'new-session' && (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left Column: Session Drafts List */}
             <div className="lg:col-span-1">
               <Card>
@@ -3148,11 +3067,12 @@ const PatientDetail = () => {
             )}
             </div>
           </div>
-        </TabsContent>
-        
-        {/* Exercises Tab - Unified View */}
-        <TabsContent value="exercises" className="mt-6">
-          <Card>
+
+          </>
+        )}
+        {activeSection === 'exercises' && (
+          <>
+            <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center">
@@ -3334,11 +3254,11 @@ const PatientDetail = () => {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        {/* Modules Tab */}
-        <TabsContent value="modules" className="mt-6">
-          <Card>
+          </>
+        )}
+        {activeSection === 'modules' && (
+          <>
+            <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center">
@@ -3449,11 +3369,11 @@ const PatientDetail = () => {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        {/* Progress Report Tab */}
-        <TabsContent value="progress" className="mt-6">
-          <div className="space-y-6">
+          </>
+        )}
+        {activeSection === 'progress' && (
+          <>
+            <div className="space-y-6">
             {/* Progress Overview Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Card>
@@ -3801,488 +3721,28 @@ const PatientDetail = () => {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
-
-        {/* AI Chat Tab */}
-        <TabsContent value="ai-chat" className="mt-6">
-          <AIChat 
+          </>
+        )}
+        {activeSection === 'ai-chat' && (
+          <>
+            <AIChat 
             title={`AI Chat para ${patient.nombre} ${patient.apellido}`}
             placeholder={`Pregunta sobre ${patient.nombre} - análisis, progreso, recomendaciones...`}
             patientId={id}
             className="w-full"
           />
-        </TabsContent>
-      </Tabs>
-
-      {/* Exercise Detail Dialog */}
-      <Dialog open={isExerciseDetailOpen} onOpenChange={setIsExerciseDetailOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{selectedExerciseDetail?.titulo}</DialogTitle>
-            <DialogDescription>
-              {selectedExerciseDetail?.categoria && (
-                <Badge variant="outline" className="mt-2">
-                  {selectedExerciseDetail.categoria}
-                </Badge>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {selectedExerciseDetail?.descripcion && (
-              <div>
-                <h3 className="text-sm font-semibold mb-2">Descripción</h3>
-                <p className="text-sm text-gray-600">{selectedExerciseDetail.descripcion}</p>
-              </div>
-            )}
-            {selectedExerciseDetail?.archivo_url && (
-              <div>
-                <h3 className="text-sm font-semibold mb-2">Archivo adjunto</h3>
-                <FilePreview
-                  url={selectedExerciseDetail.archivo_url}
-                  title="Archivo del Ejercicio"
-                  compact={true}
-                  showTitle={false}
-                />
-              </div>
-            )}
-            <div>
-              <h3 className="text-sm font-semibold mb-2">Información de asignación</h3>
-              <p className="text-sm text-gray-600">
-                Asignado el: {selectedExerciseDetail?.asignado_en ? new Date(selectedExerciseDetail.asignado_en).toLocaleDateString() : 'N/A'}
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setIsExerciseDetailOpen(false)}>
-              Cerrar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Exercise Dialog */}
-      <Dialog open={isCreateExerciseOpen} onOpenChange={setIsCreateExerciseOpen}>
-        <DialogContent className="sm:max-w-[500px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Crear Nuevo Ejercicio para {patient?.nombre} {patient?.apellido}</DialogTitle>
-            <DialogDescription>
-              El ejercicio se creará y se asignará automáticamente a este paciente.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); handleCreateExercise(); }}>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="new-titulo">Título *</Label>
-                <Input
-                  id="new-titulo"
-                  value={newExercise.titulo}
-                  onChange={(e) => setNewExercise({ ...newExercise, titulo: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-descripcion">Descripción</Label>
-                <Textarea
-                  id="new-descripcion"
-                  value={newExercise.descripcion}
-                  onChange={(e) => setNewExercise({ ...newExercise, descripcion: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-categoria">Categoría</Label>
-                <Input
-                  id="new-categoria"
-                  value={newExercise.categoria}
-                  onChange={(e) => setNewExercise({ ...newExercise, categoria: e.target.value })}
-                  placeholder="Ej: Ansiedad, Mindfulness, etc."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-archivo_url">Archivo del Ejercicio (opcional)</Label>
-                <ExerciseFileUpload
-                  onUploadComplete={handleExerciseFileUploadComplete}
-                  disabled={false}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-archivo_id">ID del Archivo (opcional)</Label>
-                <Input
-                  id="new-archivo_id"
-                  value={newExercise.archivo_id}
-                  onChange={(e) => setNewExercise({ ...newExercise, archivo_id: e.target.value })}
-                  placeholder="ID del archivo en Google Drive..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-archivo_nombre">Nombre del Archivo (opcional)</Label>
-                <Input
-                  id="new-archivo_nombre"
-                  value={newExercise.archivo_nombre}
-                  onChange={(e) => setNewExercise({ ...newExercise, archivo_nombre: e.target.value })}
-                  placeholder="Nombre del archivo..."
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => {
-                setIsCreateExerciseOpen(false);
-                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
-              }}>
-                Cancelar
-              </Button>
-              <Button type="submit">Crear y Asignar</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Assign Exercise Dialog */}
-      <Dialog open={isAssignExerciseOpen} onOpenChange={setIsAssignExerciseOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Asignar Ejercicio</DialogTitle>
-            <DialogDescription>
-              Selecciona un ejercicio para asignar a {patient.nombre} {patient.apellido}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="exercise">Ejercicio</Label>
-              <Select value={selectedExercise} onValueChange={setSelectedExercise}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecciona un ejercicio" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableExercises.map((exercise) => (
-                    <SelectItem key={exercise.id} value={exercise.id.toString()}>
-                      {exercise.titulo}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAssignExerciseOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleAssignExercise}>
-              Asignar Ejercicio
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Module Detail Dialog */}
-      <Dialog open={isModuleDetailOpen} onOpenChange={setIsModuleDetailOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{selectedModuleDetail?.titulo}</DialogTitle>
-            <DialogDescription>
-              {selectedModuleDetail?.descripcion && (
-                <div>
-                  <h3 className="text-sm font-semibold mb-2">Descripción</h3>
-                  <p className="text-sm text-gray-600">{selectedModuleDetail.descripcion}</p>
-                </div>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold mb-2">
-                Ejercicios del módulo ({moduleExerciseDetails.length})
-              </h3>
-              <div className="space-y-2">
-                {moduleExerciseDetails.length === 0 ? (
-                  <p className="text-sm text-gray-500">Este módulo no contiene ejercicios.</p>
-                ) : (
-                  moduleExerciseDetails.map((exercise) => (
-                    <div 
-                      key={exercise.id} 
-                      className="p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
-                      onClick={() => {
-                        setSelectedExerciseDetail(exercise);
-                        setIsExerciseDetailOpen(true);
-                      }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <h4 className="text-sm font-medium">{exercise.titulo}</h4>
-                          {exercise.descripcion && (
-                            <p className="text-xs text-gray-600 mt-1">{exercise.descripcion}</p>
-                          )}
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          {exercise.categoria && (
-                            <Badge variant="outline" className="text-xs">
-                              {exercise.categoria}
-                            </Badge>
-                          )}
-                          <ExternalLink className="w-4 h-4 text-gray-400" />
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold mb-2">Información de asignación</h3>
-              <p className="text-sm text-gray-600">
-                Asignado el: {selectedModuleDetail?.asignado_en ? new Date(selectedModuleDetail.asignado_en).toLocaleDateString() : 'N/A'}
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button 
-              variant="outline"
-              onClick={() => {
-                // Pre-populate form with current module data
-                setNewModule({
-                  titulo: selectedModuleDetail?.titulo || "",
-                  descripcion: selectedModuleDetail?.descripcion || "",
-                });
-                
-                // Pre-populate selected exercises for this module
-                const currentExerciseIds = moduleExercises
-                  .filter(me => me.modulo_id === selectedModuleDetail?.id)
-                  .map(me => me.ejercicio_id);
-                setSelectedExercisesForModule(currentExerciseIds);
-                
-                // Fetch available exercises and open edit dialog
-                fetchAvailableExercises();
-                setIsModuleDetailOpen(false);
-                setIsEditModuleOpen(true);
-              }}
-            >
-              Editar
-            </Button>
-            <Button onClick={() => {
-              setIsModuleDetailOpen(false);
-              setModuleExercises([]);
-              setModuleExerciseDetails([]);
-            }}>
-              Cerrar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Module Dialog */}
-      <Dialog open={isCreateModuleOpen} onOpenChange={setIsCreateModuleOpen}>
-        <DialogContent className="sm:max-w-[500px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Crear Nuevo Módulo para {patient?.nombre} {patient?.apellido}</DialogTitle>
-            <DialogDescription>
-              El módulo se creará y se asignará automáticamente a este paciente.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); handleCreateModule(); }}>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="new-module-titulo">Título *</Label>
-                <Input
-                  id="new-module-titulo"
-                  value={newModule.titulo}
-                  onChange={(e) => setNewModule({ ...newModule, titulo: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-module-descripcion">Descripción</Label>
-                <Textarea
-                  id="new-module-descripcion"
-                  value={newModule.descripcion}
-                  onChange={(e) => setNewModule({ ...newModule, descripcion: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Ejercicios (opcional)</Label>
-                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
-                  {!availableExercises || availableExercises.length === 0 ? (
-                    <p className="text-sm text-gray-500">No hay ejercicios disponibles.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {availableExercises.map((exercise) => (
-                        <div key={exercise.id} className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`module-exercise-${exercise.id}`}
-                            checked={selectedExercisesForModule.includes(exercise.id)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSelectedExercisesForModule([...selectedExercisesForModule, exercise.id]);
-                              } else {
-                                setSelectedExercisesForModule(selectedExercisesForModule.filter(id => id !== exercise.id));
-                              }
-                            }}
-                          />
-                          <label
-                            htmlFor={`module-exercise-${exercise.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                          >
-                            {exercise.titulo}
-                            {exercise.categoria && (
-                              <span className="ml-2 text-xs text-gray-500">
-                                ({exercise.categoria})
-                              </span>
-                            )}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => {
-                setIsCreateModuleOpen(false);
-                setNewModule({ titulo: "", descripcion: "" });
-                setSelectedExercisesForModule([]);
-              }}>
-                Cancelar
-              </Button>
-              <Button type="submit">Crear y Asignar</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Module Dialog */}
-      <Dialog open={isEditModuleOpen} onOpenChange={setIsEditModuleOpen}>
-        <DialogContent className="sm:max-w-[500px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Editar Módulo: {selectedModuleDetail?.titulo}</DialogTitle>
-            <DialogDescription>
-              Modifica la información del módulo y gestiona sus ejercicios.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); handleEditModule(); }}>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-module-titulo">Título *</Label>
-                <Input
-                  id="edit-module-titulo"
-                  value={newModule.titulo}
-                  onChange={(e) => setNewModule({ ...newModule, titulo: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-module-descripcion">Descripción</Label>
-                <Textarea
-                  id="edit-module-descripcion"
-                  value={newModule.descripcion}
-                  onChange={(e) => setNewModule({ ...newModule, descripcion: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Ejercicios del módulo</Label>
-                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
-                  {!availableExercises || availableExercises.length === 0 ? (
-                    <p className="text-sm text-gray-500">No hay ejercicios disponibles.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {availableExercises.map((exercise) => (
-                        <div key={exercise.id} className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`edit-module-exercise-${exercise.id}`}
-                            checked={selectedExercisesForModule.includes(exercise.id)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSelectedExercisesForModule([...selectedExercisesForModule, exercise.id]);
-                              } else {
-                                setSelectedExercisesForModule(selectedExercisesForModule.filter(id => id !== exercise.id));
-                              }
-                            }}
-                          />
-                          <label
-                            htmlFor={`edit-module-exercise-${exercise.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                          >
-                            {exercise.titulo}
-                            {exercise.categoria && (
-                              <span className="ml-2 text-xs text-gray-500">
-                                ({exercise.categoria})
-                              </span>
-                            )}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => {
-                setIsEditModuleOpen(false);
-                setNewModule({ titulo: "", descripcion: "" });
-                setSelectedExercisesForModule([]);
-                setSelectedModuleDetail(null);
-              }}>
-                Cancelar
-              </Button>
-              <Button type="submit">Guardar Cambios</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Assign Module Dialog */}
-      <Dialog open={isAssignModuleOpen} onOpenChange={setIsAssignModuleOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Asignar Módulo</DialogTitle>
-            <DialogDescription>
-              Selecciona un módulo para asignar a {patient.nombre} {patient.apellido}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="module">Módulo</Label>
-              <Select value={selectedModule} onValueChange={setSelectedModule}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecciona un módulo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableModules.map((module) => (
-                    <SelectItem key={module.id} value={module.id.toString()}>
-                      {module.titulo}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAssignModuleOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleAssignModule}>
-              Asignar Módulo
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Session Dialog */}
+          </>
+        )}
+      </div>
+      {/* Always render dialogs at the root, outside section conditionals */}
       <Dialog open={isEditSessionOpen} onOpenChange={setIsEditSessionOpen}>
         <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar Sesión #{editingSession?.numero_sesion}</DialogTitle>
             <DialogDescription>
-              Modifica los detalles de la sesión para {patient.nombre} {patient.apellido}
+              Modifica los detalles de la sesión para {patient?.nombre} {patient?.apellido}
             </DialogDescription>
           </DialogHeader>
-          
           {editingSession && (
             <div className="space-y-4 py-4">
               <div className="space-y-2">
@@ -4294,7 +3754,6 @@ const PatientDetail = () => {
                   disabled={isSessionActionLoading}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-notas">Notas</Label>
                 <Textarea
@@ -4305,7 +3764,6 @@ const PatientDetail = () => {
                   rows={3}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-temas">Temas Importantes</Label>
                 <Textarea
@@ -4316,7 +3774,6 @@ const PatientDetail = () => {
                   rows={3}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-intencion">Intención</Label>
                 <Textarea
@@ -4327,7 +3784,6 @@ const PatientDetail = () => {
                   rows={3}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-observaciones">Observaciones</Label>
                 <Textarea
@@ -4338,7 +3794,6 @@ const PatientDetail = () => {
                   rows={3}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-transcripcion">Transcripción</Label>
                 <Textarea
@@ -4349,7 +3804,6 @@ const PatientDetail = () => {
                   rows={6}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-analisis">Análisis de IA (Original)</Label>
                 <Textarea
@@ -4360,7 +3814,6 @@ const PatientDetail = () => {
                   rows={6}
                 />
               </div>
-              
               <div className="space-y-2">
                 <Label htmlFor="edit-analisis-paciente">Análisis de IA para Paciente</Label>
                 <Textarea
@@ -4376,7 +3829,6 @@ const PatientDetail = () => {
               </div>
             </div>
           )}
-          
           <DialogFooter>
             <Button 
               variant="outline" 
@@ -4429,8 +3881,6 @@ const PatientDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete Session Dialog */}
       <Dialog open={isDeleteSessionOpen} onOpenChange={setIsDeleteSessionOpen}>
         <DialogContent>
           <DialogHeader>
@@ -4439,7 +3889,6 @@ const PatientDetail = () => {
               ¿Estás seguro de que quieres eliminar esta sesión? Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
-          
           {deletingSession && (
             <div className="py-4">
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
@@ -4457,7 +3906,6 @@ const PatientDetail = () => {
               </div>
             </div>
           )}
-          
           <DialogFooter>
             <Button 
               variant="outline" 
