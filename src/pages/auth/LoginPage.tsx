@@ -87,11 +87,14 @@ export default function LoginPage() {
       }
 
       const data = await response.json();
+      console.log('Login response:', data); // Debug log
       await login(data.access_token); // Pass only the auth token for email login
       if (data.must_change_password) {
+        console.log('Must change password detected, redirecting to change password page'); // Debug log
         localStorage.setItem('mustChangePassword', 'true');
         navigate('/change-password');
       } else {
+        console.log('No password change required, redirecting to dashboard'); // Debug log
         localStorage.removeItem('mustChangePassword');
         navigate(`/dashboard/${role}`);
       }

@@ -62,12 +62,15 @@ const ForcePasswordChangeGuard: React.FC<{ children: React.ReactNode }> = ({ chi
   const mustChangePassword = localStorage.getItem('mustChangePassword') === 'true';
 
   React.useEffect(() => {
+    console.log('ForcePasswordChangeGuard - User:', user?.role, 'Must change password:', mustChangePassword, 'Current path:', location.pathname); // Debug log
     if (user?.role === 'paciente' && mustChangePassword && location.pathname !== '/change-password') {
+      console.log('Redirecting to change password page'); // Debug log
       navigate('/change-password', { replace: true });
     }
   }, [user, mustChangePassword, location.pathname, navigate]);
 
   if (user?.role === 'paciente' && mustChangePassword && location.pathname !== '/change-password') {
+    console.log('Blocking access to other routes'); // Debug log
     return null; // Block rendering other routes
   }
   return <>{children}</>;

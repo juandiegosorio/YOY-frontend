@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { apiPost } from '@/lib/api';
+import { useAuth } from '@/hooks/useAuth';
 
 const ChangePasswordPage: React.FC = () => {
   const [oldPassword, setOldPassword] = useState('');
@@ -7,23 +13,29 @@ const ChangePasswordPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { user, token } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    
     try {
-      const res = await fetch('/auth/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || 'Error al cambiar la contraseña.');
-      }
-      navigate('/dashboard');
+      // For patients who must change password, don't send old_password
+      const payload = user?.role === 'paciente' && localStorage.getItem('mustChangePassword') === 'true' 
+        ? { new_password: newPassword }
+        : { old_password: oldPassword, new_password: newPassword };
+      
+      await apiPost('/auth/change-password', payload);
+      
+      // Clear the must change password flag
+      localStorage.removeItem('mustChangePassword');
+      
+      // Redirect to appropriate dashboard
+      const dashboardPath = user?.role === 'terapeuta' ? '/dashboard/terapeuta' : '/dashboard/paciente';
+      navigate(dashboardPath);
     } catch (err: any) {
+      console.error('ChangePassword error:', err);
       setError(err.message || 'Error al cambiar la contraseña.');
     } finally {
       setLoading(false);
@@ -31,38 +43,51 @@ const ChangePasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
-      <div className="bg-white p-8 rounded shadow-md w-full max-w-md">
-        <h2 className="text-2xl font-bold mb-4">Cambiar contraseña</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="password"
-            className="w-full border p-2 rounded"
-            placeholder="Contraseña actual"
-            value={oldPassword}
-            onChange={e => setOldPassword(e.target.value)}
-            required
-            disabled={loading}
-          />
-          <input
-            type="password"
-            className="w-full border p-2 rounded"
-            placeholder="Nueva contraseña"
-            value={newPassword}
-            onChange={e => setNewPassword(e.target.value)}
-            required
-            disabled={loading}
-          />
-          {error && <div className="text-red-600">{error}</div>}
-          <button
-            type="submit"
-            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
-            disabled={loading}
-          >
-            {loading ? 'Cambiando...' : 'Cambiar contraseña'}
-          </button>
-        </form>
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle className="text-2xl font-bold text-center">Cambiar contraseña</CardTitle>
+          <CardDescription className="text-center">
+            Por favor, cambia tu contraseña para continuar
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Only show old password field if not a patient who must change password */}
+            {!(user?.role === 'paciente' && localStorage.getItem('mustChangePassword') === 'true') && (
+              <div className="space-y-2">
+                <Label htmlFor="oldPassword">Contraseña actual</Label>
+                <Input
+                  id="oldPassword"
+                  type="password"
+                  value={oldPassword}
+                  onChange={e => setOldPassword(e.target.value)}
+                  required
+                  disabled={loading}
+                />
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="newPassword">Nueva contraseña</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={e => setNewPassword(e.target.value)}
+                required
+                disabled={loading}
+                minLength={6}
+              />
+            </div>
+            {error && (
+              <div className="text-red-600 text-sm text-center">{error}</div>
+            )}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? 'Cambiando...' : 'Cambiar contraseña'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 };
