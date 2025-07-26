@@ -45,6 +45,10 @@ export interface UnifiedPatient {
   tipo_servicio: "psicoterapia" | "psicodelicos" | "ambos" | null;
   telefono_paciente: string | null;
   
+  // Personal information from paciente table
+  telefono: string | null;
+  fecha_nacimiento: string | null;
+  
   // Therapy-specific information from paciente table
   fecha_ingreso: string | null;
   estado_terapia: string | null;
@@ -75,6 +79,8 @@ export interface CreateUnifiedPatientRequest {
   ha_hecho_constelaciones: boolean | null;
   propuesta_terapia: string | null;
   tipo_servicio: string | null;
+  telefono: string | null;
+  fecha_nacimiento: string | null;
   
   // Therapy-specific information
   fecha_ingreso?: string | null;

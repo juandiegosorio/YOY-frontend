@@ -62,7 +62,6 @@ const MisPacientes = () => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [newPatient, setNewPatient] = useState<{
     email: string;
-    telefono_paciente: string;
     nombre: string;
     apellido: string;
     edad: number | null;
@@ -73,9 +72,10 @@ const MisPacientes = () => {
     ha_hecho_terapia: boolean | null;
     ha_hecho_psicodelicos: boolean | null;
     ha_hecho_constelaciones: boolean | null;
+    telefono: string;
+    fecha_nacimiento: string;
   }>({
     email: '',
-    telefono_paciente: '',
     nombre: '',
     apellido: '',
     edad: null,
@@ -86,6 +86,8 @@ const MisPacientes = () => {
     ha_hecho_terapia: null,
     ha_hecho_psicodelicos: null,
     ha_hecho_constelaciones: null,
+    telefono: '',
+    fecha_nacimiento: '',
   });
   const [loading, setLoading] = useState(true);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -173,7 +175,7 @@ const MisPacientes = () => {
     console.log('[MisPacientes] handleAddPatient called. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading, 'newPatient:', newPatient);
 
     // Validation for required fields
-    if (!newPatient.nombre || !newPatient.apellido || !newPatient.email || !newPatient.telefono_paciente) {
+    if (!newPatient.nombre || !newPatient.apellido || !newPatient.email || !newPatient.telefono) {
       console.log('[MisPacientes] Validation failed: required fields missing.');
       toast.error("Error de validación", {
         description: "Por favor, rellena todos los campos obligatorios (nombre, apellido, email y teléfono).",
@@ -192,7 +194,7 @@ const MisPacientes = () => {
 
     // Phone format validation (basic)
     const phoneRegex = /^[\d\s\-\+\(\)]+$/;
-    if (!phoneRegex.test(newPatient.telefono_paciente)) {
+    if (!phoneRegex.test(newPatient.telefono)) {
       toast.error("Error de validación", {
         description: "Por favor, ingresa un número de teléfono válido.",
       });
@@ -214,7 +216,7 @@ const MisPacientes = () => {
       const unifiedPatientData: CreateUnifiedPatientRequest = {
         // Required fields
         email: newPatient.email,
-        telefono_paciente: newPatient.telefono_paciente,
+        telefono_paciente: newPatient.telefono, // Use telefono as telefono_paciente for API compatibility
         
         // Patient personal information
         nombre: newPatient.nombre,
@@ -228,6 +230,8 @@ const MisPacientes = () => {
         ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones,
         propuesta_terapia: newPatient.propuesta_terapia,
         tipo_servicio: null, // Will be derived from sessions
+        telefono: newPatient.telefono,
+        fecha_nacimiento: newPatient.fecha_nacimiento,
         
         // Therapy-specific information (optional)
         fecha_ingreso: new Date().toISOString().split('T')[0], // Today's date
@@ -271,7 +275,6 @@ const MisPacientes = () => {
       // Reset the form
       setNewPatient({
         email: '',
-        telefono_paciente: '',
         nombre: '',
         apellido: '',
         edad: null,
@@ -282,6 +285,8 @@ const MisPacientes = () => {
         ha_hecho_terapia: null,
         ha_hecho_psicodelicos: null,
         ha_hecho_constelaciones: null,
+        telefono: '',
+        fecha_nacimiento: '',
       });
 
       // Note: Patient list will be refreshed when credentials dialog is closed
@@ -608,12 +613,12 @@ const MisPacientes = () => {
                  <p className="text-xs text-gray-500">Este email será usado para el login del paciente</p>
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="telefono_paciente">Teléfono *</Label>
+                 <Label htmlFor="telefono">Teléfono *</Label>
                  <Input
-                   id="telefono_paciente"
+                   id="telefono"
                    type="tel"
-                   value={newPatient.telefono_paciente}
-                   onChange={(e) => setNewPatient({ ...newPatient, telefono_paciente: e.target.value })}
+                   value={newPatient.telefono}
+                   onChange={(e) => setNewPatient({ ...newPatient, telefono: e.target.value })}
                    placeholder="+1234567890"
                    required
                  />
@@ -652,6 +657,16 @@ const MisPacientes = () => {
                    onChange={(e) => setNewPatient({ ...newPatient, edad: e.target.value ? parseInt(e.target.value, 10) : null })}
                    placeholder="Edad (opcional)"
                    min="0" 
+                 />
+               </div>
+               <div className="space-y-1">
+                 <Label htmlFor="fecha_nacimiento">Fecha de Nacimiento</Label>
+                 <Input
+                   id="fecha_nacimiento"
+                   type="date"
+                   value={newPatient.fecha_nacimiento}
+                   onChange={(e) => setNewPatient({ ...newPatient, fecha_nacimiento: e.target.value })}
+                   placeholder="Fecha de nacimiento"
                  />
                </div>
                <div className="space-y-1">
