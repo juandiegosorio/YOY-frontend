@@ -19,7 +19,7 @@ export default function Navigation() {
   };
 
   return (
-    <nav className="fixed top-0 z-50 w-full bg-therapy-blue/70 backdrop-blur-sm text-white shadow-lg">
+    <nav className="fixed top-0 z-50 w-full bg-[rgba(44,62,80,0.96)] text-white shadow-lg">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link to="/" className="flex items-center">
@@ -29,19 +29,19 @@ export default function Navigation() {
           {/* Desktop Navigation */}
           <div className="hidden md:block">
             <div className="flex items-center space-x-4">
-              <Link to="/" className="text-white hover:text-therapy-teal px-3 py-2 rounded-md text-sm font-medium transition-colors">Inicio</Link>
-              <Link to="/features" className="text-white hover:text-therapy-teal px-3 py-2 rounded-md text-sm font-medium transition-colors">Características</Link>
-              <Link to="/about" className="text-white hover:text-therapy-teal px-3 py-2 rounded-md text-sm font-medium transition-colors">Nosotros</Link>
-              <Link to="/contact" className="text-white hover:text-therapy-teal px-3 py-2 rounded-md text-sm font-medium transition-colors">Contacto</Link>
+              <Link to="/" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Inicio</Link>
+              <Link to="/features" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Características</Link>
+              <Link to="/about" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Nosotros</Link>
+              <Link to="/contact" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Contacto</Link>
 
               {user ? (
                 <>
-                  <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-teal hover:border-therapy-teal hover:text-white backdrop-blur-sm" onClick={handleLogout}>
+                  <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white backdrop-blur-sm" onClick={handleLogout}>
                     Cerrar Sesión
                   </Button>
                   <Link
                     to={user.role === "terapeuta" ? "/dashboard/terapeuta" : "/dashboard/paciente"}
-                    className="bg-therapy-purple hover:bg-therapy-orange text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
+                    className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
                   >
                     Dashboard
                   </Link>
@@ -51,14 +51,14 @@ export default function Navigation() {
                   <Link to="/login">
                     <Button
                       variant="outline"
-                      className="border-white/70 text-white bg-white/25 hover:bg-therapy-teal hover:border-therapy-teal hover:text-white transition-colors backdrop-blur-sm"
+                      className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white transition-colors backdrop-blur-sm"
                     >
                       Iniciar Sesión
                     </Button>
                   </Link>
                   <Link to="/register">
                     <Button
-                      className="bg-therapy-purple hover:bg-therapy-orange text-white backdrop-blur-sm"
+                      className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white backdrop-blur-sm"
                     >
                       Registrarse
                     </Button>
@@ -72,7 +72,7 @@ export default function Navigation() {
           <div className="md:hidden">
             <button
               onClick={toggleMenu}
-              className="p-2 rounded-md text-white hover:text-therapy-teal focus:outline-none transition-colors"
+              className="p-2 rounded-md text-white hover:text-therapy-magenta focus:outline-none transition-colors"
             >
               {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -83,20 +83,20 @@ export default function Navigation() {
       {/* Mobile Menu */}
       {isMenuOpen && (
         <div className="md:hidden">
-          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-blue/70 backdrop-blur-sm shadow-lg">
-            <Link to="/" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors">Inicio</Link>
-            <Link to="/features" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors">Características</Link>
-            <Link to="/about" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors">Nosotros</Link>
-            <Link to="/contact" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors">Contacto</Link>
+          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-blue shadow-lg">
+            <Link to="/" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Inicio</Link>
+            <Link to="/features" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Características</Link>
+            <Link to="/about" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Nosotros</Link>
+            <Link to="/contact" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Contacto</Link>
 
             {user ? (
               <>
-                <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-teal hover:border-therapy-teal hover:text-white w-full justify-center transition-colors backdrop-blur-sm" onClick={handleLogout}>
+                <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white w-full justify-center transition-colors backdrop-blur-sm" onClick={handleLogout}>
                   Cerrar Sesión
                 </Button>
                 <Link
                   to={user.role === "terapeuta" ? "/dashboard/terapeuta" : "/dashboard/paciente"}
-                  className="block text-center bg-therapy-purple hover:bg-therapy-orange text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
+                  className="block text-center bg-therapy-magenta hover:bg-therapy-magenta/90 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
                 >
                   Dashboard
                 </Link>
@@ -104,12 +104,12 @@ export default function Navigation() {
             ) : (
               <div className="flex flex-col space-y-2 pt-2">
                 <Link to="/login">
-                  <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-teal hover:border-therapy-teal hover:text-white transition-colors w-full justify-center backdrop-blur-sm">
+                  <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white transition-colors w-full justify-center backdrop-blur-sm">
                     Iniciar Sesión
                   </Button>
                 </Link>
                 <Link to="/register">
-                  <Button className="bg-therapy-purple hover:bg-therapy-orange text-white w-full justify-center transition-colors backdrop-blur-sm">
+                  <Button className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white w-full justify-center transition-colors backdrop-blur-sm">
                     Registrarse
                   </Button>
                 </Link>

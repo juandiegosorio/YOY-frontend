@@ -78,7 +78,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <header className="sticky top-0 z-30 w-full bg-therapy-blue text-white">
+      <header className="sticky top-0 z-30 w-full bg-[rgba(44,62,80,0.96)] text-white">
         <div className="container mx-auto px-4">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center">
@@ -94,7 +94,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
                   key={link.path}
                   to={link.path}
                   className={cn(
-                    "flex items-center text-sm font-medium transition-colors hover:text-therapy-teal",
+                    "flex items-center text-sm font-medium transition-colors hover:text-therapy-magenta",
                     location.pathname === link.path ||
                     (link.path.includes("sesiones") && location.pathname === "/dashboard/paciente")
                       ? "text-white"
@@ -107,24 +107,24 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
               ))}
             </nav>
 
-            <div className="flex items-center">
+            <div className="flex items-center space-x-4">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="outline-none">
                     <Avatar>
                       <AvatarImage src={userPicture} alt="Perfil" />
-                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">{userInitials}</AvatarFallback>
+                      <AvatarFallback className="bg-therapy-magenta text-white">{userInitials}</AvatarFallback>
                     </Avatar>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-therapy-green">
+                <DropdownMenuContent align="end" className="bg-white">
                   <DropdownMenuItem asChild>
                     <Link to="/dashboard/paciente/perfil" className="flex items-center cursor-pointer">
                       <UserIcon className="mr-2 h-4 w-4" />
                       <span>Ver perfil</span>
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-therapy-blue/30" />
+                  <DropdownMenuSeparator className="bg-gray-200/70" />
                   <DropdownMenuItem onClick={handleLogout} className="flex items-center cursor-pointer">
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Cerrar Sesión</span>
@@ -137,7 +137,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
             <div className="md:hidden">
               <button
                 onClick={toggleMenu}
-                className="p-2 rounded-md text-therapy-blue"
+                className="p-2 rounded-md text-white hover:text-therapy-magenta focus:outline-none transition-colors"
               >
                 <svg
                   className="h-6 w-6"
@@ -172,7 +172,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
             ? "max-h-screen opacity-100"
             : "max-h-0 opacity-0 overflow-hidden"
         }`}>
-          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-green border-b border-therapy-blue">
+          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-blue border-b border-therapy-blue">
             {navLinks.map((link) => (
               <Link
                 key={link.path}
@@ -180,8 +180,8 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
                 className={cn(
                   "flex items-center px-3 py-2 rounded-md text-base font-medium",
                   location.pathname === link.path
-                    ? "text-therapy-teal bg-therapy-yellow"
-                    : "text-therapy-blue hover:text-therapy-purple hover:bg-therapy-yellow"
+                    ? "text-therapy-magenta bg-white/25"
+                    : "text-white hover:text-therapy-magenta hover:bg-white/25"
                 )}
                 onClick={() => setIsMenuOpen(false)}
               >
@@ -191,7 +191,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
             ))}
             <Link
               to="/dashboard/paciente/perfil"
-              className="flex items-center px-3 py-2 rounded-md text-base font-medium text-therapy-blue hover:text-therapy-purple hover:bg-therapy-yellow"
+              className="flex items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25"
               onClick={() => setIsMenuOpen(false)}
             >
               <UserIcon className="h-5 w-5 mr-2" />
@@ -199,7 +199,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
             </Link>
             <button
               onClick={handleLogout}
-              className="flex w-full items-center px-3 py-2 rounded-md text-base font-medium text-therapy-blue hover:text-therapy-purple hover:bg-therapy-yellow"
+              className="flex w-full items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25"
             >
               <LogOut className="h-5 w-5 mr-2" />
               Cerrar Sesión
@@ -208,7 +208,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
         </div>
       </header>
 
-      <main className="flex-1 container mx-auto px-4 py-6 bg-white">
+      <main className="flex-1 container mx-auto px-4 py-6 bg-therapy-softBlue">
         {children}
       </main>
 

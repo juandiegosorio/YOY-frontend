@@ -1,50 +1,18 @@
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
-import { CheckCircle } from "lucide-react";
-
-const FeatureSection = ({ title, description, features, imageSide = "right" }: { 
-  title: string; 
-  description: string; 
-  features: string[];
-  imageSide?: "left" | "right";
-}) => {
-  return (
-    <div className="py-16 border-b border-gray-100">
-      <div className={`flex flex-col ${imageSide === "left" ? "md:flex-row-reverse" : "md:flex-row"} items-center gap-12`}>
-        <div className="w-full md:w-1/2">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4 text-therapy-navy">{title}</h2>
-          <p className="text-therapy-deep-purple mb-8">{description}</p>
-          <ul className="space-y-3">
-            {features.map((feature, index) => (
-              <li key={index} className="flex items-start">
-                <CheckCircle className="h-5 w-5 text-therapy-gold flex-shrink-0 mt-0.5 mr-3" />
-                <span className="text-therapy-deep-purple">{feature}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="w-full md:w-1/2">
-          <div className="bg-therapy-cream-pink h-64 rounded-xl flex items-center justify-center text-therapy-navy">
-            [Ilustración de Característica]
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 const Features = () => {
   return (
     <div className="flex flex-col min-h-screen">
       <Navigation />
       <main className="flex-grow pt-16">
-        <div className="bg-therapy-cream-pink py-20">
+        <div className="bg-therapy-lightGray py-20">
           <div className="container mx-auto px-4">
             <div className="max-w-3xl mx-auto text-center">
-              <h1 className="text-4xl font-bold mb-6 text-therapy-navy">
+              <h1 className="text-4xl font-bold mb-6 text-therapy-blue">
                 Características Completas para Terapia Moderna
               </h1>
-              <p className="text-xl text-therapy-deep-purple">
+              <p className="text-xl text-gray-700">
                 JOY proporciona todo lo que necesitas para gestionar sesiones de terapia de manera efectiva,
                 desde grabación segura hasta análisis impulsados por IA.
               </p>
@@ -52,58 +20,77 @@ const Features = () => {
           </div>
         </div>
         
-        <div className="container mx-auto px-4 py-12">
-          <FeatureSection
-            title="Grabación y Almacenamiento Seguro de Sesiones"
-            description="Graba sesiones de terapia directamente o sube archivos existentes con total tranquilidad acerca de la seguridad y privacidad."
-            features={[
-              "Grabación de audio y video con encriptación de extremo a extremo",
-              "Integración directa con Google Drive para almacenamiento seguro",
-              "Organización automatizada con carpetas específicas para pacientes",
-              "Controles de acceso detallados para la privacidad del paciente",
-              "Soporte para múltiples formatos de archivo y ajustes de calidad"
-            ]}
-            imageSide="right"
-          />
-          
-          <FeatureSection
-            title="Transcripción y Análisis Impulsados por IA"
-            description="Ahorra tiempo y obtén insights con nuestras herramientas avanzadas de IA que transcriben y analizan el contenido de las sesiones."
-            features={[
-              "Transcripción precisa de voz a texto usando la API de ElevenLabs",
-              "Detección de emociones para seguir el sentimiento del paciente a lo largo del tiempo",
-              "Extracción de información clave para eventos importantes y síntomas",
-              "Modelado de temas para identificar patrones recurrentes en la terapia",
-              "Seguimiento del progreso basado en indicadores emocionales"
-            ]}
-            imageSide="left"
-          />
-          
-          <FeatureSection
-            title="Mejora del Flujo de Trabajo del Terapeuta"
-            description="Optimiza tu práctica con herramientas diseñadas específicamente para profesionales de la terapia."
-            features={[
-              "Notas de sesión completas con opciones de formato",
-              "Etiquetado y categorización de sesiones para fácil referencia",
-              "Integración de calendario para programación y recordatorios",
-              "Creación de plantillas personalizadas para documentación estructurada de sesiones",
-              "Acceso rápido al historial del paciente y sesiones anteriores"
-            ]}
-            imageSide="right"
-          />
-          
-          <FeatureSection
-            title="Portal y Participación del Paciente"
-            description="Proporciona a los pacientes acceso seguro a sus recursos de terapia y fomenta la participación entre sesiones."
-            features={[
-              "Inicio de sesión y controles de acceso específicos para el paciente",
-              "Notificaciones por correo electrónico cuando hay nuevas sesiones disponibles",
-              "Diseño adaptable para acceso desde cualquier dispositivo",
-              "Funciones opcionales de diario para el paciente entre sesiones",
-              "Visualización del progreso y seguimiento del viaje terapéutico"
-            ]}
-            imageSide="left"
-          />
+        {/* Features Grid */}
+        <div className="py-20 bg-white">
+          <div className="container mx-auto px-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {/* Feature 1 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Grabación Segura</h3>
+                <p className="text-gray-600">Almacena sesiones de terapia de forma segura y confidencial con encriptación de nivel bancario.</p>
+              </div>
+
+              {/* Feature 2 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Análisis con IA</h3>
+                <p className="text-gray-600">Obtén insights valiosos sobre el progreso del paciente con análisis avanzados impulsados por inteligencia artificial.</p>
+              </div>
+
+              {/* Feature 3 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Gestión de Pacientes</h3>
+                <p className="text-gray-600">Organiza y gestiona tu cartera de pacientes de manera eficiente con herramientas intuitivas.</p>
+              </div>
+
+              {/* Feature 4 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Reportes Detallados</h3>
+                <p className="text-gray-600">Genera reportes completos sobre el progreso y evolución de tus pacientes.</p>
+              </div>
+
+              {/* Feature 5 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Seguridad Total</h3>
+                <p className="text-gray-600">Cumple con los más altos estándares de seguridad y privacidad para proteger la información sensible.</p>
+              </div>
+
+              {/* Feature 6 */}
+              <div className="text-center p-6 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-therapy-magenta rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-therapy-blue">Acceso Rápido</h3>
+                <p className="text-gray-600">Accede a toda la información que necesitas de forma instantánea desde cualquier dispositivo.</p>
+              </div>
+            </div>
+          </div>
         </div>
       </main>
       <Footer />

@@ -84,7 +84,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <header className="fixed top-0 z-30 w-full bg-therapy-blue/70 backdrop-blur-sm text-white shadow-lg">
+      <header className="fixed top-0 z-30 w-full bg-[rgba(44,62,80,0.96)] text-white shadow-lg">
         <div className="container mx-auto px-4">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center">
@@ -100,7 +100,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
                   key={link.path}
                   to={link.path}
                   className={cn(
-                    "flex items-center text-sm font-medium transition-colors hover:text-therapy-teal",
+                    "flex items-center text-sm font-medium transition-colors hover:text-therapy-magenta",
                     location.pathname === link.path || 
                     (link.path.includes("pacientes") && location.pathname === "/dashboard/terapeuta") 
                       ? "text-white" 
@@ -113,13 +113,13 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
               ))}
             </nav>
 
-            <div className="flex items-center">
+            <div className="flex items-center space-x-4">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="outline-none">
                     <Avatar>
                       <AvatarImage src={userPicture} alt="Perfil" />
-                      <AvatarFallback className="bg-therapy-yellow text-therapy-blue">{userInitials}</AvatarFallback>
+                      <AvatarFallback className="bg-therapy-magenta text-white">{userInitials}</AvatarFallback>
                     </Avatar>
                   </button>
                 </DropdownMenuTrigger>
@@ -143,7 +143,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
             <div className="md:hidden">
               <button
                 onClick={toggleMenu}
-                className="p-2 rounded-md text-white hover:text-therapy-teal transition-colors"
+                className="p-2 rounded-md text-white hover:text-therapy-magenta focus:outline-none transition-colors"
               >
                 <svg
                   className="h-6 w-6"
@@ -172,7 +172,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
           </div>
         </div>
 
-        {/* Mobile menu */}
+        {/* Mobile Navigation */}
         <div
           className={`md:hidden transition-all duration-300 ease-in-out ${
             isMenuOpen
@@ -180,7 +180,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
               : "max-h-0 opacity-0 overflow-hidden"
           }`}
         >
-          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-blue/70 backdrop-blur-sm shadow-lg">
+          <div className="px-2 pt-2 pb-3 space-y-1 bg-therapy-blue shadow-lg">
             {navLinks.map((link) => (
               <Link
                 key={link.path}
@@ -189,7 +189,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
                   "flex items-center px-3 py-2 rounded-md text-base font-medium transition-colors",
                   location.pathname === link.path 
                     ? "text-white bg-white/25" 
-                    : "text-white hover:text-therapy-teal hover:bg-white/25"
+                    : "text-white hover:text-therapy-magenta hover:bg-white/25"
                 )}
                 onClick={() => setIsMenuOpen(false)}
               >
@@ -199,7 +199,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
             ))}
             <Link
               to="/dashboard/terapeuta/perfil"
-              className="flex items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors"
+              className="flex items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               <UserIcon className="h-5 w-5 mr-2" />
@@ -207,7 +207,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
             </Link>
             <button
               onClick={handleLogout}
-              className="flex w-full items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-teal hover:bg-white/25 transition-colors"
+              className="flex w-full items-center px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors"
             >
               <LogOut className="h-5 w-5 mr-2" />
               Cerrar Sesión
@@ -216,7 +216,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
         </div>
       </header>
 
-      <main className="flex-1 container mx-auto px-4 py-6 pt-24 bg-therapy-teal/10">
+      <main className="flex-1 container mx-auto px-4 py-6 pt-24 bg-therapy-softBlue">
         {children}
       </main>
 

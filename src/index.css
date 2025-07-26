@@ -14,24 +14,24 @@
     --popover: 215 42% 45%;
     --popover-foreground: 0 0% 100%;
     
-    --primary: 276 100% 70%;
+    --primary: 330 100% 71%;
     --primary-foreground: 0 0% 100%;
     
-    --secondary: 174 72% 56%;
+    --secondary: 210 33% 95%;
     --secondary-foreground: 0 0% 0%;
     
-    --muted: 60 93% 67%;
+    --muted: 210 33% 95%;
     --muted-foreground: 0 0% 0%;
     
-    --accent: 120 100% 79%;
-    --accent-foreground: 0 0% 0%;
+    --accent: 330 100% 71%;
+    --accent-foreground: 0 0% 100%;
     
     --destructive: 330 100% 71%;
     --destructive-foreground: 0 0% 100%;
     
     --border: 215 42% 45%;
-    --input: 276 100% 70%;
-    --ring: 174 72% 56%;
+    --input: 330 100% 71%;
+    --ring: 330 100% 71%;
     
     --radius: 0.75rem;
   }
@@ -49,27 +49,27 @@
 
 @layer components {
   .therapy-gradient {
-    @apply bg-gradient-to-br from-therapy-blue via-therapy-purple to-therapy-teal;
+    @apply bg-gradient-to-br from-therapy-blue via-therapy-magenta to-therapy-teal;
   }
   
   .therapy-card {
-    @apply bg-gradient-to-tr from-therapy-blue to-therapy-purple/80 rounded-2xl shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden;
+    @apply bg-gradient-to-tr from-therapy-blue to-therapy-magenta/80 rounded-2xl shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden;
   }
   
   .therapy-button {
-    @apply bg-therapy-purple text-white hover:bg-therapy-purple/90 transition-colors duration-200;
+    @apply bg-therapy-magenta text-white hover:bg-therapy-magenta/90 transition-colors duration-200;
   }
   
   .therapy-input {
-    @apply bg-therapy-blue border-therapy-teal focus:ring-therapy-purple;
+    @apply bg-therapy-blue border-therapy-magenta focus:ring-therapy-magenta;
   }
   
   .therapy-highlight {
-    @apply bg-therapy-teal text-white;
+    @apply bg-therapy-magenta text-white;
   }
   
   .therapy-accent {
-    @apply bg-therapy-pink text-white;
+    @apply bg-therapy-magenta text-white;
   }
 }
 

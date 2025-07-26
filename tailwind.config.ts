@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -19,17 +20,17 @@ export default {
     },
     extend: {
       colors: {
-        border: "#3C6AA9",
-        input: "#CC5EFF",
-        ring: "#40EDD0",
+        border: "#2C3E50",
+        input: "#FF39C5",
+        ring: "#FF39C5",
         background: "#FFFFFF",
         foreground: "#1A1A1A",
         primary: {
-          DEFAULT: "#CC5EFF",
+          DEFAULT: "#FF39C5",
           foreground: "#FFFFFF",
         },
         secondary: {
-          DEFAULT: "#40EDD0",
+          DEFAULT: "#EAF0F6",
           foreground: "#1A1A1A",
         },
         destructive: {
@@ -37,12 +38,12 @@ export default {
           foreground: "#FFFFFF",
         },
         muted: {
-          DEFAULT: "#F5F5F5",
+          DEFAULT: "#F5F7FA",
           foreground: "#1A1A1A",
         },
         accent: {
-          DEFAULT: "#52E44F",
-          foreground: "#1A1A1A",
+          DEFAULT: "#FF39C5",
+          foreground: "#FFFFFF",
         },
         popover: {
           DEFAULT: "#FFFFFF",
@@ -58,7 +59,12 @@ export default {
           orange: "#FF6914",
           yellow: "#FFFF21",
           green: "#40ff7b",
-          blue: "#3C6AA9",
+          blue: "#2C3E50", // Updated to deep blue
+          magenta: "#FF39C5", // New vibrant magenta
+          lightGray: "#F5F7FA", // New light gray
+          softBlue: "#EAF0F6", // New soft blue
+          landingYellow: "#FFD60A", // New landing page yellow
+          landingGray: "#DDE3E8", // New landing page gray
         },
       },
       borderRadius: {
@@ -100,5 +106,5 @@ export default {
       }
     }
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;
