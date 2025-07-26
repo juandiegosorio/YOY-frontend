@@ -52,7 +52,13 @@ export default function LoginPage() {
         // Store Google access token for Drive API
         localStorage.setItem('google_access_token', tokenResponse.access_token);
         await login(data.access_token, tokenResponse.access_token); // Pass both tokens
-        navigate(`/dashboard/${role}`);
+        if (data.must_change_password) {
+          localStorage.setItem('mustChangePassword', 'true');
+          navigate('/change-password');
+        } else {
+          localStorage.removeItem('mustChangePassword');
+          navigate(`/dashboard/${role}`);
+        }
         toast.success('Inicio de sesión con Google exitoso!');
       } catch (error) {
         console.error('Google login error:', error);
@@ -67,7 +73,7 @@ export default function LoginPage() {
     const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await fetch(`${API_URL}/api/auth/login/patient`, {
+      const response = await fetch(`${API_URL}/auth/login/patient`, {
         method: 'POST',
         headers: createAuthFetchHeaders(),
         body: JSON.stringify({
@@ -82,7 +88,13 @@ export default function LoginPage() {
 
       const data = await response.json();
       await login(data.access_token); // Pass only the auth token for email login
-      navigate(`/dashboard/${role}`);
+      if (data.must_change_password) {
+        localStorage.setItem('mustChangePassword', 'true');
+        navigate('/change-password');
+      } else {
+        localStorage.removeItem('mustChangePassword');
+        navigate(`/dashboard/${role}`);
+      }
     } catch (error) {
       console.error('Login error:', error);
       toast.error('Error al iniciar sesión');
@@ -130,6 +142,9 @@ export default function LoginPage() {
                   Iniciar sesión
                 </Button>
               </form>
+              <div className="flex justify-end mt-2">
+                <a href="/forgot-password" className="text-blue-600 hover:underline text-sm">¿Olvidaste tu contraseña?</a>
+              </div>
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t" />

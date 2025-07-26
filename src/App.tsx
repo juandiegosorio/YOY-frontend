@@ -16,6 +16,11 @@ import RegisterPage from '@/pages/auth/RegisterPage';
 import UnauthorizedPage from '@/pages/UnauthorizedPage';
 import NotFound from '@/pages/NotFound';
 import InvitedRegisterPage from './pages/auth/InvitedRegisterPage';
+import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
+import ChangePasswordPage from '@/pages/auth/ChangePasswordPage';
+import { useAuth } from '@/hooks/useAuth';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 // Layouts
 import TherapistLayout from '@/components/layouts/TherapistLayout';
@@ -50,159 +55,182 @@ const queryClient = new QueryClient({
   },
 });
 
+const ForcePasswordChangeGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const mustChangePassword = localStorage.getItem('mustChangePassword') === 'true';
+
+  React.useEffect(() => {
+    if (user?.role === 'paciente' && mustChangePassword && location.pathname !== '/change-password') {
+      navigate('/change-password', { replace: true });
+    }
+  }, [user, mustChangePassword, location.pathname, navigate]);
+
+  if (user?.role === 'paciente' && mustChangePassword && location.pathname !== '/change-password') {
+    return null; // Block rendering other routes
+  }
+  return <>{children}</>;
+};
+
 const App: React.FC = () => {
   return (
     <Router>
       <GoogleAuthProvider>
         <AuthProvider>
           <QueryClientProvider client={queryClient}>
-            <Routes>
-              {/* Public routes */}
-              <Route path="/" element={<Index />} />
-              <Route path="/features" element={<Features />} />
-              <Route path="/about" element={<About />} />
-              <Route path="/contact" element={<Contact />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/unauthorized" element={<UnauthorizedPage />} />
-              <Route path="/register/invited" element={<InvitedRegisterPage />} />
+            <ForcePasswordChangeGuard>
+              <Routes>
+                {/* Public routes */}
+                <Route path="/" element={<Index />} />
+                <Route path="/features" element={<Features />} />
+                <Route path="/about" element={<About />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/unauthorized" element={<UnauthorizedPage />} />
+                <Route path="/register/invited" element={<InvitedRegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/change-password" element={<ChangePasswordPage />} />
 
-              {/* Therapist routes */}
-              <Route
-                path="/dashboard/terapeuta"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <TherapistDashboard />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/pacientes"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <MisPacientes />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/pacientes/:id"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <PatientDetail />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/tipos-sesiones"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <TiposSesiones />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/nueva-sesion"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <NuevaSesion />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/consultar-ia"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <ConsultarIA />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/ejercicios"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <BancoEjercicios />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/terapeuta/perfil"
-                element={
-                  <ProtectedRoute allowedRoles={['terapeuta']}>
-                    <TherapistLayout>
-                      <PerfilTerapeuta />
-                    </TherapistLayout>
-                  </ProtectedRoute>
-                }
-              />
+                {/* Therapist routes */}
+                <Route
+                  path="/dashboard/terapeuta"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <TherapistDashboard />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/pacientes"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <MisPacientes />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/pacientes/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <PatientDetail />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/tipos-sesiones"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <TiposSesiones />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/nueva-sesion"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <NuevaSesion />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/consultar-ia"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <ConsultarIA />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/ejercicios"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <BancoEjercicios />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/terapeuta/perfil"
+                  element={
+                    <ProtectedRoute allowedRoles={['terapeuta']}>
+                      <TherapistLayout>
+                        <PerfilTerapeuta />
+                      </TherapistLayout>
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Patient routes */}
-              <Route
-                path="/dashboard/paciente"
-                element={
-                  <ProtectedRoute allowedRoles={['paciente']}>
-                    <PatientLayout>
-                      <PatientDashboard />
-                    </PatientLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/paciente/sesiones"
-                element={
-                  <ProtectedRoute allowedRoles={['paciente']}>
-                    <PatientLayout>
-                      <SesionesAnteriores />
-                    </PatientLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/paciente/ejercicios"
-                element={
-                  <ProtectedRoute allowedRoles={['paciente']}>
-                    <PatientLayout>
-                      <EjerciciosSugeridos />
-                    </PatientLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/paciente/chat-ia"
-                element={
-                  <ProtectedRoute allowedRoles={['paciente']}>
-                    <PatientLayout>
-                      <ChatIA />
-                    </PatientLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard/paciente/perfil"
-                element={
-                  <ProtectedRoute allowedRoles={['paciente']}>
-                    <PatientLayout>
-                      <PerfilPaciente />
-                    </PatientLayout>
-                  </ProtectedRoute>              }              />
+                {/* Patient routes */}
+                <Route
+                  path="/dashboard/paciente"
+                  element={
+                    <ProtectedRoute allowedRoles={['paciente']}>
+                      <PatientLayout>
+                        <PatientDashboard />
+                      </PatientLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/paciente/sesiones"
+                  element={
+                    <ProtectedRoute allowedRoles={['paciente']}>
+                      <PatientLayout>
+                        <SesionesAnteriores />
+                      </PatientLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/paciente/ejercicios"
+                  element={
+                    <ProtectedRoute allowedRoles={['paciente']}>
+                      <PatientLayout>
+                        <EjerciciosSugeridos />
+                      </PatientLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/paciente/chat-ia"
+                  element={
+                    <ProtectedRoute allowedRoles={['paciente']}>
+                      <PatientLayout>
+                        <ChatIA />
+                      </PatientLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard/paciente/perfil"
+                  element={
+                    <ProtectedRoute allowedRoles={['paciente']}>
+                      <PatientLayout>
+                        <PerfilPaciente />
+                      </PatientLayout>
+                    </ProtectedRoute>              }              />
 
-              {/* Catch all route */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-            <Sonner position="top-right" />
+                {/* Catch all route */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              <Sonner position="top-right" />
+            </ForcePasswordChangeGuard>
           </QueryClientProvider>
         </AuthProvider>
       </GoogleAuthProvider>
