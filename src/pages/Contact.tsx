@@ -54,7 +54,7 @@ const Contact = () => {
                   <Mail className="h-6 w-6 mr-4 text-therapy-teal" />
                   <div>
                     <h3 className="font-semibold text-therapy-navy">Email</h3>
-                    <p className="text-therapy-deep-purple">soporte@joy.com</p>
+                    <p className="text-therapy-deep-purple">soporte@yoy.com.co</p>
                   </div>
                 </div>
                 
@@ -71,7 +71,7 @@ const Contact = () => {
                   <div>
                     <h3 className="font-semibold text-therapy-navy">Oficina</h3>
                     <p className="text-therapy-deep-purple">
-                      Calle JOY 123, Oficina 100<br />
+                      Calle YOY 123, Oficina 100<br />
                       Madrid, España 28001
                     </p>
                   </div>

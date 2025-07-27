@@ -17,7 +17,7 @@ const Footer = () => {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="col-span-1 md:col-span-1">
-            <h2 className="text-2xl font-semibold mb-4 text-white">JOY</h2>
+            <h2 className="text-2xl font-semibold mb-4 text-white">YOY</h2>
             <p className="text-white mb-4">
               Gestión segura de sesiones de terapia impulsada por IA para prácticas modernas.
             </p>
@@ -103,7 +103,7 @@ const Footer = () => {
         
         <div className="border-t border-white/50 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center">
           <p className="text-white/95">
-            &copy; {currentYear} JOY. Todos los derechos reservados.
+            &copy; {currentYear} YOY. Todos los derechos reservados.
           </p>
           <div className="mt-4 md:mt-0">
             <ul className="flex space-x-6">

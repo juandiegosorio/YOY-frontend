@@ -13,7 +13,7 @@ const Features = () => {
                 Características Completas para Terapia Moderna
               </h1>
               <p className="text-xl text-gray-700">
-                JOY proporciona todo lo que necesitas para gestionar sesiones de terapia de manera efectiva,
+                YOY proporciona todo lo que necesitas para gestionar sesiones de terapia de manera efectiva,
                 desde grabación segura hasta análisis impulsados por IA.
               </p>
             </div>

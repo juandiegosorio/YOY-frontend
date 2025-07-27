@@ -45,8 +45,8 @@ const AIChat = ({
     const welcomeMessage = initialMessage || (patientId 
       ? "Hola, soy tu asistente de IA especializado en este paciente. Puedo ayudarte con análisis específicos, recomendaciones terapéuticas y seguimiento de su progreso."
       : therapistId 
-        ? "Hola, soy tu asistente de JOY. Tengo acceso a toda la información de tus pacientes y sesiones. ¿En qué puedo ayudarte hoy?"
-        : "Hola, soy tu asistente de JOY. ¿En qué puedo ayudarte hoy? Puedes consultarme sobre tus pacientes, técnicas terapéuticas o cualquier otra duda profesional."
+        ? "Hola, soy tu asistente de YOY. Tengo acceso a toda la información de tus pacientes y sesiones. ¿En qué puedo ayudarte hoy?"
+        : "Hola, soy tu asistente de YOY. ¿En qué puedo ayudarte hoy? Puedes consultarme sobre tus pacientes, técnicas terapéuticas o cualquier otra duda profesional."
     );
     
     setMessages([{

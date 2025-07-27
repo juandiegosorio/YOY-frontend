@@ -7,11 +7,11 @@ const About = () => {
       <Navigation />
       <main className="flex-grow container mx-auto px-4 py-12 pt-28">
         <div className="max-w-3xl mx-auto">
-          <h1 className="text-3xl font-bold mb-8 text-therapy-navy">Acerca de JOY</h1>
+          <h1 className="text-3xl font-bold mb-8 text-therapy-navy">Acerca de YOY</h1>
           
           <div className="space-y-6 text-therapy-deep-purple">
             <p>
-              JOY fue fundada por un equipo de terapeutas y expertos en tecnología que reconocieron la necesidad de una 
+              YOY fue fundada por un equipo de terapeutas y expertos en tecnología que reconocieron la necesidad de una 
               plataforma moderna para la gestión de sesiones de terapia.
             </p>
             
@@ -22,7 +22,7 @@ const About = () => {
             </p>
             
             <p>
-              Entendemos la confianza sagrada entre terapeuta y paciente. Por eso, JOY ha sido diseñada con la 
+              Entendemos la confianza sagrada entre terapeuta y paciente. Por eso, YOY ha sido diseñada con la 
               máxima seguridad y privacidad en mente.
             </p>
             

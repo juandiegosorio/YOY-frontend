@@ -1917,7 +1917,7 @@ const PatientDetail = () => {
   };
 
   // 1. Add state for sidebar navigation
-  const [activeSection, setActiveSection] = useState<'sessions' | 'new-session' | 'exercises' | 'modules' | 'progress' | 'ai-chat'>('sessions');
+  const [activeSection, setActiveSection] = useState<'patient-info' | 'sessions' | 'new-session' | 'exercises' | 'modules' | 'progress' | 'ai-chat'>('patient-info');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   if (loading) {
@@ -1958,6 +1958,12 @@ const PatientDetail = () => {
         <nav className={`bg-white border rounded-lg shadow-md md:shadow-none md:border-0 md:rounded-none md:bg-transparent md:sticky md:top-8 z-20 ${sidebarOpen ? 'block' : 'hidden'} md:block`}>
           <ul className="space-y-2 p-4 md:p-0">
             <li>
+              <Button variant={activeSection === 'patient-info' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('patient-info'); setSidebarOpen(false); }}>
+                <User className="w-4 h-4 mr-2" />
+                Información del Paciente
+              </Button>
+            </li>
+            <li>
               <Button variant={activeSection === 'sessions' ? 'default' : 'ghost'} className="w-full justify-start" onClick={() => { setActiveSection('sessions'); setSidebarOpen(false); }}>
                 Sesiones
               </Button>
@@ -1992,6 +1998,145 @@ const PatientDetail = () => {
       </div>
       {/* Main content */}
       <div className="flex-1 md:ml-8 mt-6 md:mt-0">
+        {activeSection === 'patient-info' && (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <User className="w-5 h-5 mr-2" />
+                  Información del Paciente
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Personal Information */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold border-b pb-2">Información Personal</h3>
+                    <div className="space-y-3">
+                      <div>
+                        <span className="font-medium text-gray-600">Nombre completo:</span>
+                        <div className="mt-1">{patient.nombre} {patient.apellido}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Email:</span>
+                        <div className="mt-1">{patient.email}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Teléfono:</span>
+                        <div className="mt-1">{patient.telefono || patient.telefono_paciente || 'No especificado'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Edad:</span>
+                        <div className="mt-1">{patient.edad ? `${patient.edad} años` : 'No especificada'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Estado civil:</span>
+                        <div className="mt-1">{patient.estado_civil || 'No especificado'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Profesión/Ocupación:</span>
+                        <div className="mt-1">{patient.profesion_ocupacion || 'No especificada'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Nivel de escolaridad:</span>
+                        <div className="mt-1">{patient.nivel_escolaridad || 'No especificado'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Fecha de nacimiento:</span>
+                        <div className="mt-1">{patient.fecha_nacimiento ? new Date(patient.fecha_nacimiento).toLocaleDateString() : 'No especificada'}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Therapy Information */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold border-b pb-2">Información de Terapia</h3>
+                    <div className="space-y-3">
+                      <div>
+                        <span className="font-medium text-gray-600">Fecha de ingreso:</span>
+                        <div className="mt-1">{patient.fecha_ingreso ? new Date(patient.fecha_ingreso).toLocaleDateString() : 'No especificada'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Estado de terapia:</span>
+                        <div className="mt-1">{patient.estado_terapia || 'No especificado'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Tipo de servicio:</span>
+                        <div className="mt-1">{patient.tipo_servicio || 'No especificado'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Total de sesiones:</span>
+                        <div className="mt-1">{patient.total_sesiones}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Tiempo total:</span>
+                        <div className="mt-1">{patient.total_tiempo_minutos} minutos</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Última sesión:</span>
+                        <div className="mt-1">{patient.ultima_sesion ? new Date(patient.ultima_sesion).toLocaleDateString() : 'No registrada'}</div>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-600">Próxima cita:</span>
+                        <div className="mt-1">{patient.proxima_cita ? new Date(patient.proxima_cita).toLocaleDateString() : 'No programada'}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Experience Information */}
+                <div className="mt-8">
+                  <h3 className="text-lg font-semibold border-b pb-2 mb-4">Experiencia Previa</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle className={`w-5 h-5 ${patient.ha_hecho_terapia ? 'text-green-600' : 'text-gray-400'}`} />
+                      <span>Ha hecho terapia anteriormente</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle className={`w-5 h-5 ${patient.ha_hecho_psicodelicos ? 'text-green-600' : 'text-gray-400'}`} />
+                      <span>Ha hecho psicodélicos</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle className={`w-5 h-5 ${patient.ha_hecho_constelaciones ? 'text-green-600' : 'text-gray-400'}`} />
+                      <span>Ha hecho constelaciones</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Therapy Details */}
+                {(patient.propuesta_terapia || patient.objetivos_terapia || patient.plan_tratamiento || patient.notas_terapeuticas) && (
+                  <div className="mt-8 space-y-4">
+                    <h3 className="text-lg font-semibold border-b pb-2">Detalles de Terapia</h3>
+                    {patient.propuesta_terapia && (
+                      <div>
+                        <span className="font-medium text-gray-600">Propuesta de terapia:</span>
+                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">{patient.propuesta_terapia}</div>
+                      </div>
+                    )}
+                    {patient.objetivos_terapia && (
+                      <div>
+                        <span className="font-medium text-gray-600">Objetivos de terapia:</span>
+                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">{patient.objetivos_terapia}</div>
+                      </div>
+                    )}
+                    {patient.plan_tratamiento && (
+                      <div>
+                        <span className="font-medium text-gray-600">Plan de tratamiento:</span>
+                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">{patient.plan_tratamiento}</div>
+                      </div>
+                    )}
+                    {patient.notas_terapeuticas && (
+                      <div>
+                        <span className="font-medium text-gray-600">Notas terapéuticas:</span>
+                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">{patient.notas_terapeuticas}</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
         {activeSection === 'sessions' && (
           <>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

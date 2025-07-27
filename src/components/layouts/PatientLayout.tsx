@@ -83,7 +83,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center">
               <Link to="/dashboard/paciente" className="text-2xl font-semibold text-white">
-                JOY
+                YOY
               </Link>
             </div>
 

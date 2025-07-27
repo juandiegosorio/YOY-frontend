@@ -89,7 +89,7 @@ const TherapistLayout: React.FC<TherapistLayoutProps> = ({ children }) => {
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center">
               <Link to="/dashboard/terapeuta/pacientes" className="text-2xl font-semibold text-white drop-shadow-sm">
-                JOY
+                YOY
               </Link>
             </div>
 

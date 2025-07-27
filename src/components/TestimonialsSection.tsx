@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 const testimonials = [
   {
-    content: "JOY ha transformado mi práctica. Los análisis de IA me ayudan a identificar patrones que podría haber pasado por alto, y mis pacientes aprecian tener acceso a las grabaciones de sus sesiones.",
+    content: "YOY ha transformado mi práctica. Los análisis de IA me ayudan a identificar patrones que podría haber pasado por alto, y mis pacientes aprecian tener acceso a las grabaciones de sus sesiones.",
     author: "Dra. María García",
     title: "Psicóloga Clínica",
     image: "/placeholder.svg"
@@ -28,7 +28,7 @@ const TestimonialsSection = () => {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-3xl font-bold text-center mb-12">
-            Mira lo que los profesionales están diciendo sobre JOY
+            Mira lo que los profesionales están diciendo sobre YOY
           </h2>
           <p className="mt-4 text-lg opacity-90 max-w-3xl mx-auto">
             Mira lo que los profesionales están diciendo sobre terapIA

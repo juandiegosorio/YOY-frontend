@@ -183,7 +183,7 @@ export default function InvitedRegisterPage() {
               Registro de Paciente
             </CardTitle>
             <CardDescription className="text-center">
-              Has sido invitado(a) por <strong>{invitationDetails.therapist_name}</strong> a unirte a JOY.
+              Has sido invitado(a) por <strong>{invitationDetails.therapist_name}</strong> a unirte a YOY.
               <br />
               Email: <strong>{invitationDetails.email}</strong>
             </CardDescription>

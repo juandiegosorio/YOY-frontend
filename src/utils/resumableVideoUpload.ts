@@ -27,7 +27,7 @@ export interface VideoUploadState {
 
 export class ResumableVideoUploadService {
   private static readonly CHUNK_SIZE = 256 * 1024; // 256KB chunks
-  private static readonly MAIN_FOLDER_NAME = 'JOY - Videos de Sesiones';
+  private static readonly MAIN_FOLDER_NAME = 'YOY - Videos de Sesiones';
 
   /**
    * Start a new video upload or resume an existing one

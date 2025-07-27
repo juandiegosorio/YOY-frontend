@@ -7,7 +7,7 @@ const HeroSection = () => {
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
           <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl animate-fade-in">
-            Eleva tu práctica terapéutica con <span className="text-therapy-landingYellow">JOY</span>
+            Eleva tu práctica terapéutica con <span className="text-therapy-landingYellow">YOY</span>
           </h1>
           <p className="mt-6 text-lg leading-8 text-white animate-fade-in" style={{ animationDelay: "0.2s" }}>
             Una plataforma segura para almacenar, gestionar y analizar sesiones de terapia.

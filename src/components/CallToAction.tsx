@@ -11,7 +11,7 @@ const CallToAction = () => {
               ¿Listo para mejorar tu práctica terapéutica?
             </h2>
             <p className="mt-4 text-lg text-white/90">
-              Comienza a optimizar la gestión de tus sesiones hoy con JOY.
+              Comienza a optimizar la gestión de tus sesiones hoy con YOY.
               Regístrate ahora para una prueba gratuita de 14 días, sin tarjeta de crédito.
             </p>
           </div>

@@ -68,7 +68,6 @@ export default function LoginPage() {
     onError: () => {
       toast.error('Error al iniciar sesión con Google');
     },
-    scope: 'https://www.googleapis.com/auth/drive.file', // Added scope
   });
     const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
