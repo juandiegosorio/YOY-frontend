@@ -22,6 +22,7 @@ interface RegistrationData {
   nombre: string;
   apellido: string;
   edad: number | null;
+  fecha_nacimiento: string | null;
   estado_civil: string | null;
   profesion_ocupacion: string | null;
   nivel_escolaridad: string | null;
@@ -47,6 +48,7 @@ export default function InvitedRegisterPage() {
     nombre: '',
     apellido: '',
     edad: null,
+    fecha_nacimiento: null,
     estado_civil: null,
     profesion_ocupacion: null,
     nivel_escolaridad: null,
@@ -222,6 +224,15 @@ export default function InvitedRegisterPage() {
                     onChange={(e) => setFormData({ ...formData, edad: e.target.value ? parseInt(e.target.value) : null })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fecha_nacimiento">Fecha de Nacimiento</Label>
+                  <Input
+                    id="fecha_nacimiento"
+                    type="date"
+                    value={formData.fecha_nacimiento || ''}
+                    onChange={(e) => setFormData({ ...formData, fecha_nacimiento: e.target.value })}
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -257,8 +268,7 @@ export default function InvitedRegisterPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="primaria">Primaria</SelectItem>
-                    <SelectItem value="secundaria">Secundaria</SelectItem>
-                    <SelectItem value="preparatoria">Preparatoria</SelectItem>
+                    <SelectItem value="secundaria">Bachillerato</SelectItem>
                     <SelectItem value="licenciatura">Licenciatura</SelectItem>
                     <SelectItem value="maestria">Maestría</SelectItem>
                     <SelectItem value="doctorado">Doctorado</SelectItem>
@@ -276,7 +286,7 @@ export default function InvitedRegisterPage() {
                     checked={formData.ha_hecho_terapia || false}
                     onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_terapia: checked as boolean })}
                   />
-                  <Label htmlFor="ha_hecho_terapia">¿Has hecho terapia anteriormente?</Label>
+                  <Label htmlFor="ha_hecho_terapia">He hecho terapia anteriormente</Label>
                 </div>
 
                 <div className="flex items-center space-x-2">
@@ -285,7 +295,7 @@ export default function InvitedRegisterPage() {
                     checked={formData.ha_hecho_psicodelicos || false}
                     onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_psicodelicos: checked as boolean })}
                   />
-                  <Label htmlFor="ha_hecho_psicodelicos">¿Has tenido experiencias con psicodélicos?</Label>
+                  <Label htmlFor="ha_hecho_psicodelicos">He tenido experiencias con psicodélicos</Label>
                 </div>
 
                 <div className="flex items-center space-x-2">
@@ -294,7 +304,7 @@ export default function InvitedRegisterPage() {
                     checked={formData.ha_hecho_constelaciones || false}
                     onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_constelaciones: checked as boolean })}
                   />
-                  <Label htmlFor="ha_hecho_constelaciones">¿Has participado en constelaciones familiares?</Label>
+                  <Label htmlFor="ha_hecho_constelaciones">He participado en constelaciones familiares</Label>
                 </div>
               </div>
 
