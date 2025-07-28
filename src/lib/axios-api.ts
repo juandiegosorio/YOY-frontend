@@ -40,7 +40,6 @@ apiClient.interceptors.response.use(
       // Clear all auth data from localStorage
       localStorage.removeItem('access_token');
       localStorage.removeItem('auth_user');
-      localStorage.removeItem('google_access_token');
       localStorage.removeItem('user_picture');
       localStorage.removeItem('user_name');
       

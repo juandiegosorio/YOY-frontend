@@ -10,21 +10,20 @@ export interface User {
   role?: 'paciente' | 'terapeuta';
   metadata?: Record<string, string | number | boolean | null | undefined>;
   foto_perfil?: string;
+  avatar_url?: string;
 }
 
 // Context interface
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  googleAccessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (token: string, googleToken?: string) => Promise<void>;
+  login: (token: string) => Promise<void>;
   logout: () => Promise<void>;
   signup: (email: string, password: string, userData: Partial<User>) => Promise<void>;
   updateUser: (data: Partial<User>) => Promise<void>;
   refreshToken: () => Promise<string | null>;
-  setGoogleAccessToken: (token: string | null) => void;
   validateToken: () => Promise<boolean>;
   forceLogout: () => void;
 }
@@ -33,7 +32,6 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   token: null,
-  googleAccessToken: null,
   isAuthenticated: false,
   isLoading: true,
   login: async () => {},
@@ -41,15 +39,14 @@ const AuthContext = createContext<AuthContextType>({
   signup: async () => {},
   updateUser: async () => {},
   refreshToken: async () => null,
-  setGoogleAccessToken: () => {},
   validateToken: async () => false,
   forceLogout: () => {}
 });
 
 // Provider component
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);  const [token, setToken] = useState<string | null>(null);
-  const [googleAccessToken, setGoogleAccessTokenState] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
@@ -58,14 +55,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // Clear local storage
     localStorage.removeItem('access_token');
     localStorage.removeItem('auth_user');
-    localStorage.removeItem('google_access_token');
     localStorage.removeItem('user_picture');
     localStorage.removeItem('user_name');
     
     // Clear state
     setToken(null);
     setUser(null);
-    setGoogleAccessTokenState(null);
 
     // Don't show success toast for forced logout (token expiration)
   }, []);
@@ -85,13 +80,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       if (response.ok) {
         const userData = await response.json();
+        
         // Update user data if token is valid
         setUser({
           id: userData.id,
           email: userData.email,
           name: userData.name,
-          role: userData.role
+          role: userData.role,
+          avatar_url: userData.avatar_url,
+          foto_perfil: userData.foto_perfil
         });
+        
+        // Update localStorage with complete user data
+        localStorage.setItem('auth_user', JSON.stringify({
+          id: userData.id,
+          email: userData.email,
+          name: userData.name,
+          role: userData.role,
+          avatar_url: userData.avatar_url,
+          foto_perfil: userData.foto_perfil
+        }));
         return true;
       } else {
         // Token is invalid, clear auth data
@@ -112,7 +120,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Always load token from localStorage on mount
         const storedToken = localStorage.getItem('access_token');
         const storedUser = localStorage.getItem('auth_user');
-        const storedGoogleToken = localStorage.getItem('google_access_token');
 
         if (storedToken) {
           setToken(storedToken);
@@ -120,9 +127,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (storedUser) {
           const parsedUser = JSON.parse(storedUser);
           setUser(parsedUser);
-        }
-        if (storedGoogleToken) {
-          setGoogleAccessTokenState(storedGoogleToken);
         }
         // Validate token if present
         if (storedToken) {
@@ -157,33 +161,46 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [validateToken]); // Include validateToken since it's stable with useCallback
 
   // Login function - updated to accept token directly
-  const login = async (authToken: string, googleToken?: string) => {
+  const login = async (authToken: string) => {
     setIsLoading(true);
-        try {
+    try {
       // Decode the JWT to get user data
       const payload = JSON.parse(atob(authToken.split('.')[1]));
-      const userData = {
-        id: payload.user_id,
-        email: payload.sub,
-        role: payload.role
-      };
-
-      // Store auth data
-      localStorage.setItem('access_token', authToken);
-      localStorage.setItem('auth_user', JSON.stringify(userData));
       
-      if (googleToken) {
-        localStorage.setItem('google_access_token', googleToken);
-        setGoogleAccessTokenState(googleToken);
-      }
-
-      setToken(authToken);
-      setUser(userData);
-
-      toast({
-        title: 'Acceso exitoso',
-        description: 'Has iniciado sesión correctamente.'
+      // Fetch complete user profile from backend
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: {
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json'
+        }
       });
+      
+      if (response.ok) {
+        const userData = await response.json();
+        
+        const completeUserData = {
+          id: userData.id,
+          email: userData.email,
+          name: userData.name,
+          role: userData.role,
+          avatar_url: userData.avatar_url,
+          foto_perfil: userData.foto_perfil
+        };
+
+        // Store auth data
+        localStorage.setItem('access_token', authToken);
+        localStorage.setItem('auth_user', JSON.stringify(completeUserData));
+
+        setToken(authToken);
+        setUser(completeUserData);
+
+        toast({
+          title: 'Acceso exitoso',
+          description: 'Has iniciado sesión correctamente.'
+        });
+      } else {
+        throw new Error('Failed to fetch user profile');
+      }
     } catch (error) {
       console.error('Login error:', error);
       toast({
@@ -203,12 +220,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Clear local storage
       localStorage.removeItem('access_token');
       localStorage.removeItem('auth_user');
-      localStorage.removeItem('google_access_token');
       
       // Clear state
       setToken(null);
       setUser(null);
-      setGoogleAccessTokenState(null);
 
       toast({
         title: 'Sesión cerrada',
@@ -222,16 +237,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         variant: 'destructive'
       });
     }
-  };
-
-  // Set Google access token function
-  const setGoogleAccessToken = (token: string | null) => {
-    if (token) {
-      localStorage.setItem('google_access_token', token);
-    } else {
-      localStorage.removeItem('google_access_token');
-    }
-    setGoogleAccessTokenState(token);
   };
 
   // Signup function
@@ -313,7 +318,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const value = {
     user,
     token,
-    googleAccessToken,
     isAuthenticated: !!user,
     isLoading,
     login,
@@ -321,7 +325,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     signup,
     updateUser,
     refreshToken,
-    setGoogleAccessToken,
     validateToken,
     forceLogout
   };

@@ -32,6 +32,7 @@ interface Profile {
     año: string;
   }>;
   foto_perfil: string;
+  avatar_url?: string;
 }
 
 const PerfilTerapeuta = () => {
@@ -58,10 +59,11 @@ const PerfilTerapeuta = () => {
         biografia: data.biografia || '',
         estudios: data.estudios || [],
         certificaciones: data.certificaciones || [],
-        foto_perfil: data.avatar_url || ''
+        foto_perfil: data.avatar_url || '',
+        avatar_url: data.avatar_url || ''
       });
       setEditedProfile({
-        nombre: data.nombre || '',
+        nombre: data.name || '',
         email: data.email || '',
         especialidad: data.especialidad || '',
         licencia: data.licencia || '',
@@ -70,7 +72,8 @@ const PerfilTerapeuta = () => {
         biografia: data.biografia || '',
         estudios: data.estudios || [],
         certificaciones: data.certificaciones || [],
-        foto_perfil: data.avatar_url || ''
+        foto_perfil: data.avatar_url || '',
+        avatar_url: data.avatar_url || ''
       });
     } catch (error) {
       console.error('Error:', error);
@@ -110,7 +113,8 @@ const PerfilTerapeuta = () => {
         biografia: data.biografia,
         estudios: data.estudios,
         certificaciones: data.certificaciones,
-        foto_perfil: data.avatar_url
+        foto_perfil: data.avatar_url,
+        avatar_url: data.avatar_url
       });
       setIsEditing(false);
       
@@ -182,7 +186,7 @@ const PerfilTerapeuta = () => {
               <CardHeader className="flex flex-col items-center">
                 <div className="relative">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src={user?.foto_perfil || "/placeholder.svg"} alt="Foto de perfil" />
+                    <AvatarImage src={profile.avatar_url || profile.foto_perfil || user?.avatar_url || "/placeholder.svg"} alt="Foto de perfil" />
                     <AvatarFallback className="text-2xl">
                       {profile.nombre.split(' ').map(n => n[0]).join('').toUpperCase()}
                     </AvatarFallback>

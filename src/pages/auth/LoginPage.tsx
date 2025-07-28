@@ -24,6 +24,7 @@ export default function LoginPage() {
     sessionStorage.removeItem('tokenExpiredShown');
   }, []);
   const googleLogin = useGoogleLogin({
+    scope: 'openid email profile',
     onSuccess: async (tokenResponse) => {
       try {
         const response = await fetch(`${API_URL}/auth/google-login`, {
@@ -49,9 +50,7 @@ export default function LoginPage() {
         }
 
         const data = await response.json();
-        // Store Google access token for Drive API
-        localStorage.setItem('google_access_token', tokenResponse.access_token);
-        await login(data.access_token, tokenResponse.access_token); // Pass both tokens
+        await login(data.access_token);
         if (data.must_change_password) {
           localStorage.setItem('mustChangePassword', 'true');
           navigate('/change-password');

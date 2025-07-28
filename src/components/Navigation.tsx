@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, X, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function Navigation() {
@@ -36,15 +37,23 @@ export default function Navigation() {
 
               {user ? (
                 <>
-                  <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white backdrop-blur-sm" onClick={handleLogout}>
-                    Cerrar Sesión
-                  </Button>
-                  <Link
-                    to={user.role === "terapeuta" ? "/dashboard/terapeuta" : "/dashboard/paciente"}
-                    className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
-                  >
-                    Dashboard
-                  </Link>
+                  <div className="flex items-center space-x-4">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={user.avatar_url || user.foto_perfil || "/placeholder.svg"} />
+                      <AvatarFallback>
+                        <User className="h-4 w-4" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white backdrop-blur-sm" onClick={handleLogout}>
+                      Cerrar Sesión
+                    </Button>
+                    <Link
+                      to={user.role === "terapeuta" ? "/dashboard/terapeuta" : "/dashboard/paciente"}
+                      className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors backdrop-blur-sm"
+                    >
+                      Dashboard
+                    </Link>
+                  </div>
                 </>
               ) : (
                 <>
@@ -91,6 +100,15 @@ export default function Navigation() {
 
             {user ? (
               <>
+                <div className="flex items-center space-x-2 mb-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={user.avatar_url || user.foto_perfil || "/placeholder.svg"} />
+                    <AvatarFallback>
+                      <User className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-white text-sm">{user.name}</span>
+                </div>
                 <Button variant="outline" className="border-white/70 text-white bg-white/25 hover:bg-therapy-magenta hover:border-therapy-magenta hover:text-white w-full justify-center transition-colors backdrop-blur-sm" onClick={handleLogout}>
                   Cerrar Sesión
                 </Button>

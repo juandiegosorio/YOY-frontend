@@ -20,6 +20,7 @@ export default function RegisterPage() {
   const navigate = useNavigate();
 
   const googleRegister = useGoogleLogin({
+    scope: 'openid email profile',
     onSuccess: async (tokenResponse) => {
       try {
         const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/google-register`, {
@@ -45,9 +46,7 @@ export default function RegisterPage() {
         }
 
         const data = await response.json();
-        // Store Google access token for Drive API
-        localStorage.setItem('google_access_token', tokenResponse.access_token);
-        await login(data.access_token, tokenResponse.access_token);
+        await login(data.access_token);
         navigate(`/dashboard/${role}`);
         toast.success('Registro con Google exitoso!');
       } catch (error) {
@@ -58,7 +57,6 @@ export default function RegisterPage() {
     onError: () => {
       toast.error('Error al registrarse con Google');
     },
-    scope: 'https://www.googleapis.com/auth/drive.file',
   });
 
   const handleEmailRegister = async (e: React.FormEvent) => {

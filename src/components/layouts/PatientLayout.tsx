@@ -28,7 +28,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
 
   const handleLogout = () => {
     try {
@@ -70,10 +70,9 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
     setIsMenuOpen(!isMenuOpen);
   };
 
-  // Get user profile picture from localStorage
-  const userPicture = localStorage.getItem('user_picture') || '/placeholder.svg';
-  // Get user name initials for avatar fallback
-  const userName = localStorage.getItem('user_name') || 'Paciente';
+  // Get user profile picture and name from auth context
+  const userPicture = user?.avatar_url || user?.foto_perfil || '/placeholder.svg';
+  const userName = user?.name || 'Paciente';
   const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase();
 
   return (

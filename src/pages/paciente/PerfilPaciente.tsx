@@ -19,6 +19,7 @@ interface PatientProfile {
   fecha_nacimiento: string;
   genero: string;
   foto_perfil: string;
+  avatar_url?: string;
   // Additional paciente table fields
   fecha_ingreso: string;
   estado: string;
@@ -53,6 +54,7 @@ export default function PerfilPaciente() {
         fecha_nacimiento: data.fecha_nacimiento || '',
         genero: data.genero || '',
         foto_perfil: data.foto_perfil || '',
+        avatar_url: data.avatar_url || '',
         // Additional paciente table fields
         fecha_ingreso: data.fecha_ingreso || '',
         estado: data.estado || '',
@@ -158,7 +160,7 @@ export default function PerfilPaciente() {
           <CardContent className="space-y-4">
             <div className="flex justify-center mb-6">
               <Avatar className="h-24 w-24">
-                <AvatarImage src={profile.foto_perfil || "/placeholder.svg"} />
+                <AvatarImage src={profile.foto_perfil || user?.avatar_url || "/placeholder.svg"} />
                 <AvatarFallback>
                   <User className="h-12 w-12" />
                 </AvatarFallback>
