@@ -9,6 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { createAuthFetchHeaders } from "@/lib/api";
+import { PasswordInput } from "@/components/ui/password-input";
+import { validatePassword } from "@/utils/passwordValidation";
 
 interface ValidationResponse {
   valid: boolean;
@@ -103,13 +105,15 @@ export default function InvitedRegisterPage() {
       return;
     }
 
-    if (formData.password !== confirmPassword) {
-      toast.error("Las contraseñas no coinciden");
+    // Validate password
+    const passwordValidation = validatePassword(formData.password);
+    if (!passwordValidation.isValid) {
+      toast.error("La contraseña no cumple con los requisitos de seguridad");
       return;
     }
 
-    if (formData.password.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres");
+    if (formData.password !== confirmPassword) {
+      toast.error("Las contraseñas no coinciden");
       return;
     }
 
@@ -323,17 +327,14 @@ export default function InvitedRegisterPage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold">Contraseña</h3>
                 
-                <div className="space-y-2">
-                  <Label htmlFor="password">Contraseña *</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    required
-                    minLength={6}
-                  />
-                </div>
+                <PasswordInput
+                  id="password"
+                  label="Contraseña *"
+                  value={formData.password}
+                  onChange={(value) => setFormData({ ...formData, password: value })}
+                  required
+                  showValidation={true}
+                />
 
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirmar Contraseña *</Label>

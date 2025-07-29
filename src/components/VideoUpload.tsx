@@ -726,7 +726,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
                 disabled={disabled}
               >
                 <Upload className="h-4 w-4 mr-2" />
-                Subir a S3
+                Subir Video
               </Button>
             )}
           </div>

@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { createAuthFetchHeaders } from '@/lib/api';
+import { PasswordInput } from '@/components/ui/password-input';
+import { validatePassword } from '@/utils/passwordValidation';
 
 export default function RegisterPage() {
   const [role, setRole] = useState<'terapeuta' | 'paciente'>('paciente');
@@ -61,6 +63,13 @@ export default function RegisterPage() {
 
   const handleEmailRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate password
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      toast.error('La contraseña no cumple con los requisitos de seguridad');
+      return;
+    }
     
     if (password !== confirmPassword) {
       toast.error('Las contraseñas no coinciden');
@@ -145,16 +154,14 @@ export default function RegisterPage() {
                       required
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="password">Contraseña</Label>
-                    <Input
-                      id="password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </div>
+                  <PasswordInput
+                    id="password"
+                    label="Contraseña"
+                    value={password}
+                    onChange={setPassword}
+                    required
+                    showValidation={true}
+                  />
                   <div className="space-y-2">
                     <Label htmlFor="confirmPassword">Confirmar contraseña</Label>
                     <Input

@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiPost } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { PasswordInput } from '@/components/ui/password-input';
+import { validatePassword } from '@/utils/passwordValidation';
 
 const ChangePasswordPage: React.FC = () => {
   const [oldPassword, setOldPassword] = useState('');
@@ -17,6 +19,14 @@ const ChangePasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate new password
+    const passwordValidation = validatePassword(newPassword);
+    if (!passwordValidation.isValid) {
+      setError('La nueva contraseña no cumple con los requisitos de seguridad');
+      return;
+    }
+    
     setLoading(true);
     setError('');
     
@@ -67,18 +77,15 @@ const ChangePasswordPage: React.FC = () => {
                 />
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">Nueva contraseña</Label>
-              <Input
-                id="newPassword"
-                type="password"
-                value={newPassword}
-                onChange={e => setNewPassword(e.target.value)}
-                required
-                disabled={loading}
-                minLength={6}
-              />
-            </div>
+            <PasswordInput
+              id="newPassword"
+              label="Nueva contraseña"
+              value={newPassword}
+              onChange={setNewPassword}
+              required
+              disabled={loading}
+              showValidation={true}
+            />
             {error && (
               <div className="text-red-600 text-sm text-center">{error}</div>
             )}

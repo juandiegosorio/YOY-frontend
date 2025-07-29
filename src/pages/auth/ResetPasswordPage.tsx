@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PasswordInput } from '@/components/ui/password-input';
+import { validatePassword } from '@/utils/passwordValidation';
 
 const ResetPasswordPage: React.FC = () => {
   const [token, setToken] = useState('');
@@ -33,6 +35,14 @@ const ResetPasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate password
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      setError('La contraseña no cumple con los requisitos de seguridad');
+      return;
+    }
+    
     setSubmitting(true);
     setError('');
     try {
@@ -85,18 +95,15 @@ const ResetPasswordPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">Nueva contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                disabled={submitting}
-                minLength={6}
-              />
-            </div>
+            <PasswordInput
+              id="password"
+              label="Nueva contraseña"
+              value={password}
+              onChange={setPassword}
+              required
+              disabled={submitting}
+              showValidation={true}
+            />
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'Restableciendo...' : 'Restablecer contraseña'}
             </Button>
