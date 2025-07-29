@@ -12,7 +12,7 @@ const CallToAction = () => {
             </h2>
             <p className="mt-4 text-lg text-white/90">
               Comienza a optimizar la gestión de tus sesiones hoy con YOY.
-              Regístrate ahora para una prueba gratuita de 14 días, sin tarjeta de crédito.
+              Accede a la plataforma con tu invitación personalizada.
             </p>
           </div>
           <div className="mt-8 md:mt-0 md:flex md:flex-shrink-0 md:items-center">

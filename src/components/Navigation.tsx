@@ -65,13 +65,14 @@ export default function Navigation() {
                       Iniciar Sesión
                     </Button>
                   </Link>
-                  <Link to="/register">
+                  {/* Register button temporarily disabled - only invited users can register */}
+                  {/* <Link to="/register">
                     <Button
                       className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white backdrop-blur-sm"
                     >
                       Registrarse
                     </Button>
-                  </Link>
+                  </Link> */}
                 </>
               )}
             </div>
@@ -126,11 +127,12 @@ export default function Navigation() {
                     Iniciar Sesión
                   </Button>
                 </Link>
-                <Link to="/register">
+                {/* Register button temporarily disabled - only invited users can register */}
+                {/* <Link to="/register">
                   <Button className="bg-therapy-magenta hover:bg-therapy-magenta/90 text-white w-full justify-center transition-colors backdrop-blur-sm">
                     Registrarse
                   </Button>
-                </Link>
+                </Link> */}
               </div>
             )}
           </div>

@@ -41,8 +41,7 @@ export default function LoginPage() {
           
           // Handle user not found case
           if (response.status === 404 && errorData.detail?.includes('User not found')) {
-            toast.error('Usuario no encontrado. Por favor regístrate primero.');
-            navigate('/register');
+            toast.error('Usuario no encontrado. Solo los usuarios invitados pueden acceder a la aplicación.');
             return;
           }
           

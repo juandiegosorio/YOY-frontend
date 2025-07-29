@@ -90,7 +90,8 @@ const App: React.FC = () => {
                 <Route path="/about" element={<About />} />
                 <Route path="/contact" element={<Contact />} />
                 <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
+                {/* Register page temporarily disabled - only invited users can register */}
+                {/* <Route path="/register" element={<RegisterPage />} /> */}
                 <Route path="/unauthorized" element={<UnauthorizedPage />} />
                 <Route path="/register/invited" element={<InvitedRegisterPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
