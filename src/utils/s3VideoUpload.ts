@@ -262,7 +262,7 @@ class S3VideoUploader {
     onProgress?: (progress: UploadProgress) => void
   ): Promise<UploadResult> {
     try {
-      console.log(`Starting multipart upload for large file: ${file.size} bytes`);
+      // Starting multipart upload for large file
       
       // Step 1: Initiate multipart upload
       const multipartResult = await this.initiateMultipartUpload(fileName, customPath);

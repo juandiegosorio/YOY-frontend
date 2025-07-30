@@ -316,7 +316,7 @@ const PatientDetail = () => {
           uploadedVideoUrl,
           fileKey
         );
-        console.log('✅ Video URL saved to draft:', currentDraftId);
+        // Video URL saved to draft
       } catch (error) {
         console.error('❌ Failed to save video URL to draft:', error);
         // Don't show error to user since video URL is still available in UI
@@ -405,7 +405,7 @@ const PatientDetail = () => {
             transcript,
             scriptText
           );
-          console.log('✅ Transcript saved to draft:', currentDraftId);
+          // Transcript saved to draft
         } catch (error) {
           console.error('❌ Failed to save transcript to draft:', error);
           // Don't show error to user since transcript is still available in UI
@@ -480,14 +480,14 @@ const PatientDetail = () => {
           const sessionsData = await apiGet<Session[]>(`/sesiones/paciente/${id}`);
           setSessions(Array.isArray(sessionsData) ? sessionsData : []);
         } catch (sessionError) {
-          console.log('No sessions endpoint available, using mock data');
+          // No sessions endpoint available, using mock data
           setSessions([]);
         }
 
         // Try to fetch assigned exercises - handle 404 gracefully
         try {
           const exercisesData = await apiGet<PacienteEjercicio[]>(`/paciente-ejercicios/paciente/${id}`);
-          console.log('Initial exercises data:', exercisesData);
+          // Initial exercises data
           
           if (Array.isArray(exercisesData) && exercisesData.length > 0) {
             // Get detailed exercise information for assigned exercises
@@ -495,7 +495,7 @@ const PatientDetail = () => {
               exercisesData.map(async (assignedExercise) => {
                 try {
                   const exerciseDetail = await apiGet<Exercise>(`/ejercicios/${assignedExercise.ejercicio_id}`);
-                  console.log('Exercise detail:', exerciseDetail);
+                  // Exercise detail
                   return {
                     ...exerciseDetail,
                     asignado_en: assignedExercise.asignado_en,
@@ -510,20 +510,20 @@ const PatientDetail = () => {
             
             // Filter out null results and set exercises
             const validExercises = detailedExercises.filter(exercise => exercise !== null);
-            console.log('Final exercises to set:', validExercises);
+            // Final exercises to set
             setExercises(validExercises);
           } else {
             setExercises([]);
           }
         } catch (exerciseError) {
-          console.log('No exercises endpoint available, using mock data');
+          // No exercises endpoint available, using mock data
           setExercises([]);
         }
 
         // Try to fetch assigned modules - handle 404 gracefully
         try {
           const modulesData = await apiGet<PacienteModulo[]>(`/paciente-modulos/paciente/${id}`);
-          console.log('Initial modules data:', modulesData);
+          // Initial modules data
           
           if (Array.isArray(modulesData) && modulesData.length > 0) {
             // Get detailed module information for assigned modules
@@ -531,7 +531,7 @@ const PatientDetail = () => {
               modulesData.map(async (assignedModule) => {
                 try {
                   const moduleDetail = await apiGet<Module>(`/modulos/${assignedModule.modulo_id}`);
-                  console.log('Module detail:', moduleDetail);
+                  // Module detail
                   return {
                     ...moduleDetail,
                     asignado_en: assignedModule.asignado_en,
@@ -546,13 +546,13 @@ const PatientDetail = () => {
             
             // Filter out null results and set modules
             const validModules = detailedModules.filter(module => module !== null);
-            console.log('Final modules to set:', validModules);
+            // Final modules to set
             setModules(validModules);
           } else {
             setModules([]);
           }
         } catch (moduleError) {
-          console.log('No modules endpoint available, using mock data');
+          // No modules endpoint available, using mock data
           setModules([]);
         }
 
@@ -628,8 +628,7 @@ const PatientDetail = () => {
   };
 
   const handleCreateSession = async () => {
-    console.log("handleCreateSession called");
-    console.log("📊 Current numSpeakers state:", numSpeakers);
+    // handleCreateSession called
     
     if (!patient) {
       toast.error("No hay datos del paciente");
@@ -637,7 +636,7 @@ const PatientDetail = () => {
     }
 
     setSessionFormLoading(true);
-    console.log("✅ Loading state set to true");
+          // Loading state set to true
 
     try {
       // Determine which session type is being used
@@ -718,8 +717,7 @@ const PatientDetail = () => {
         observaciones
       };
 
-      console.log("📋 Session data to send:", sessionData);
-      console.log("📊 num_voces in session data:", sessionData.num_voces);
+              // Session data to send
 
       // Validate terapeuta_id before sending
       if (!sessionData.terapeuta_id) {
@@ -731,11 +729,11 @@ const PatientDetail = () => {
       // Use the single endpoint for all session types
       await apiPost('/sesiones/', sessionData);
 
-      console.log("✅ Session saved successfully! About to show toast...");
+              // Session saved successfully
       
       // Show success notification with more details
       const patientName = `${patient.nombre} ${patient.apellido}`;
-      console.log("Patient name for toast:", patientName);
+              // Patient name for toast
       
       if (videoUrl && transcriptPreview) {
         toast.success(`¡Sesión guardada exitosamente!`, {
@@ -754,7 +752,7 @@ const PatientDetail = () => {
         });
       }
       
-      console.log("✅ Toast called, about to reset fields...");
+              // Toast called, about to reset fields
 
       // Reset all form fields
       resetAllFields();
@@ -764,10 +762,10 @@ const PatientDetail = () => {
         const sessionsData = await apiGet<Session[]>(`/sesiones/paciente/${id}`);
         setSessions(Array.isArray(sessionsData) ? sessionsData : []);
       } catch (error) {
-        console.log('Could not refresh sessions');
+                  // Could not refresh sessions
       }
       
-      console.log("✅ Fields reset complete");
+              // Fields reset complete
       
     } catch (error) {
       console.error('Error saving session:', error);
@@ -882,7 +880,7 @@ const PatientDetail = () => {
         const validExercises = detailedExercises.filter(exercise => exercise !== null);
         setExercises(validExercises);
       } catch (error) {
-        console.log('Could not refresh exercises');
+        // Could not refresh exercises
       }
 
     } catch (error) {
@@ -932,7 +930,7 @@ const PatientDetail = () => {
         const validModules = detailedModules.filter(module => module !== null);
         setModules(validModules);
       } catch (error) {
-        console.log('Could not refresh modules');
+        // Could not refresh modules
       }
 
     } catch (error) {
@@ -998,7 +996,7 @@ const PatientDetail = () => {
         const validModules = detailedModules.filter(module => module !== null);
         setModules(validModules);
       } catch (error) {
-        console.log('Could not refresh modules');
+        // Could not refresh modules
       }
 
     } catch (error) {
@@ -1074,7 +1072,7 @@ const PatientDetail = () => {
         const validModules = detailedModules.filter(module => module !== null);
         setModules(validModules);
       } catch (error) {
-        console.log('Could not refresh modules');
+        // Could not refresh modules
       }
 
     } catch (error) {
@@ -1545,23 +1543,23 @@ const PatientDetail = () => {
     
     // Early return if already selected or currently loading (unless forcing reload)
     if (currentDraftId === draft.draft_id && !forceReload) {
-      console.log('📋 Draft already selected, skipping');
+              // Draft already selected, skipping
       return;
     }
     
     if (isLoadingDraft) {
-      console.log('📋 Already loading a draft, skipping');
+              // Already loading a draft, skipping
       return;
     }
     
-    console.log('🔍 Selecting draft:', draft.draft_id, forceReload ? '(force reload)' : '');
+          // Selecting draft
     setIsLoadingDraft(true);
     
     try {
       // Only save current draft if it has actual changes
       if (currentDraftId && currentDraftId !== draft.draft_id && hasFormChanged()) {
         try {
-          console.log('💾 Saving current draft before switching');
+          // Saving current draft before switching
           await saveOrUpdateDraft();
         } catch (error) {
           console.warn('Could not save current draft before switching:', error);
@@ -1648,13 +1646,7 @@ const PatientDetail = () => {
           setPatientAnalysisPreview('');
         }
         
-        console.log('✅ Loaded video/transcript/analysis from draft:', {
-          hasVideo: !!videoInfo?.videoUrl,
-          videoUrl: videoInfo?.videoUrl,
-          fileKey: videoInfo?.fileKey,
-          hasTranscript: !!(transcriptInfo.scriptText || transcriptInfo.transcript),
-          hasAnalysis: !!transcriptInfo.analysis
-        });
+        // Loaded video/transcript/analysis from draft
       } else {
         setVideoUrl('');
         setVideoFileKey('');
@@ -1705,7 +1697,7 @@ const PatientDetail = () => {
       lastSavedState.current = newFormState;
       
       toast.success('Borrador cargado correctamente');
-      console.log('✅ Draft loaded successfully:', draft.draft_id);
+      // Draft loaded successfully
     } catch (error) {
       console.error('Error selecting draft:', error);
       toast.error('Error al cargar el borrador');

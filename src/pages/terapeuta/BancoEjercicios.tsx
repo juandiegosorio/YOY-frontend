@@ -154,9 +154,9 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchExercises = async () => {
       try {
-        console.log('🔄 Fetching exercises...');
+        // Fetching exercises
         const data = (await apiGet("/ejercicios/")) as unknown as Exercise[];
-        console.log('✅ Exercises fetched successfully:', data);
+                  // Exercises fetched successfully
         setExercises(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("❌ Error fetching exercises:", error);
@@ -189,9 +189,9 @@ const BancoEjercicios = () => {
   useEffect(() => {
     const fetchModules = async () => {
       try {
-        console.log('🔄 Fetching modules...');
+        // Fetching modules
         const data = (await apiGet("/modulos/")) as unknown as Module[];
-        console.log('✅ Modules fetched successfully:', data);
+                  // Modules fetched successfully
         setModules(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("❌ Error fetching modules:", error);
@@ -287,8 +287,7 @@ const BancoEjercicios = () => {
       const otherModuleExercises = moduleExercises.filter(me => me.modulo_id !== moduleId);
       setModuleExercises([...otherModuleExercises, ...moduleExerciseRelations]);
       
-      console.log('Fetched module exercises for module', moduleId, ':', moduleExerciseRelations);
-      console.log('Set selected exercises to:', currentExerciseIds);
+              // Fetched module exercises and set selected exercises
       
     } catch (error) {
       console.error("Error fetching module exercises:", error);
@@ -517,19 +516,18 @@ const BancoEjercicios = () => {
     if (!selectedModule || !selectedModule.id) return;
 
     try {
-      console.log('Starting module edit for module:', selectedModule.id);
-      console.log('Selected exercises for module:', selectedExercises);
+              // Starting module edit
 
       const updatedModule = (await apiPut(`/modulos/${selectedModule.id}`, newModule)) as unknown as Module;
       setModules(modules.map(mod => mod.id === selectedModule.id ? updatedModule : mod));
 
       // Fetch current exercise assignments directly from the backend
-      console.log('Fetching current module exercises from backend...');
+              // Fetching current module exercises from backend
       const currentModuleExercisesData = await apiGet(`/modulo-ejercicios/modulo/${selectedModule.id}`) as unknown as ModuleExercise[];
       const currentModuleExercises = Array.isArray(currentModuleExercisesData) ? currentModuleExercisesData : [];
       const currentExerciseIds = currentModuleExercises.map(me => me.ejercicio_id);
 
-      console.log('Current exercise assignments for module (from backend):', currentExerciseIds);
+              // Current exercise assignments for module (from backend)
 
       // Exercises to add (in selectedExercises but not in currentExerciseIds)
       const exercisesToAdd = selectedExercises.filter(exerciseId => !currentExerciseIds.includes(exerciseId));
@@ -537,12 +535,11 @@ const BancoEjercicios = () => {
       // Exercises to remove (in currentExerciseIds but not in selectedExercises)
       const exercisesToRemove = currentExerciseIds.filter(exerciseId => !selectedExercises.includes(exerciseId));
 
-      console.log('Exercises to add:', exercisesToAdd);
-      console.log('Exercises to remove:', exercisesToRemove);
+              // Exercises to add and remove
 
       // Add new exercise assignments
       if (exercisesToAdd.length > 0) {
-        console.log('Adding exercises to module:', exercisesToAdd, 'Module ID:', selectedModule.id);
+                  // Adding exercises to module
         
         const addExercisePromises = exercisesToAdd.map(async (exerciseId) => {
           try {
@@ -550,14 +547,14 @@ const BancoEjercicios = () => {
               modulo_id: selectedModule.id,
               ejercicio_id: exerciseId,
             });
-            console.log('Successfully added exercise', exerciseId, 'to module', selectedModule.id);
+            // Successfully added exercise to module
             return result;
           } catch (error: any) {
             console.error('Error adding exercise', exerciseId, 'to module', selectedModule.id, ':', error);
             
             // Check if it's a duplicate assignment error
             if (error?.response?.status === 400 && error?.response?.data?.detail?.includes('already assigned')) {
-              console.log('Exercise', exerciseId, 'is already assigned to module', selectedModule.id, '- skipping');
+              // Exercise is already assigned to module - skipping
               return null; // Skip this assignment as it already exists
             }
             
@@ -587,18 +584,18 @@ const BancoEjercicios = () => {
 
       // Remove exercise assignments
       if (exercisesToRemove.length > 0) {
-        console.log('Removing exercises from module:', exercisesToRemove, 'Module ID:', selectedModule.id);
+        // Removing exercises from module
         
         const removeExercisePromises = exercisesToRemove.map(async (exerciseId) => {
           try {
             await apiDelete(`/modulo-ejercicios/modulo/${selectedModule.id}/ejercicio/${exerciseId}`);
-            console.log('Successfully removed exercise', exerciseId, 'from module', selectedModule.id);
+            // Successfully removed exercise from module
           } catch (error: any) {
             console.error('Error removing exercise', exerciseId, 'from module', selectedModule.id, ':', error);
             
             // If the relationship doesn't exist (404), just continue
             if (error?.response?.status === 404) {
-              console.log('Exercise', exerciseId, 'was not assigned to module', selectedModule.id, '- skipping');
+              // Exercise was not assigned to module - skipping
               return;
             }
             
@@ -626,12 +623,11 @@ const BancoEjercicios = () => {
       // Patients to remove (in currentPatientIds but not in selectedPatients)
       const patientsToRemove = currentPatientIds.filter(patientId => !selectedPatients.includes(patientId));
 
-      console.log('Patient assignments - Current:', currentPatientIds, 'Selected:', selectedPatients);
-      console.log('Patients to add:', patientsToAdd, 'Patients to remove:', patientsToRemove);
+              // Patient assignments - current and selected
 
       // Add new patient assignments
       if (patientsToAdd.length > 0) {
-        console.log('Adding patient assignments...');
+        // Adding patient assignments
         const addAssignmentPromises = patientsToAdd.map(patientId =>
           apiPost("/paciente-modulos/", {
             paciente_id: patientId,
@@ -646,12 +642,12 @@ const BancoEjercicios = () => {
           asignado_en: new Date().toISOString(),
         }));
         setModulePatientAssignments([...modulePatientAssignments, ...newAssignments]);
-        console.log('Successfully added', patientsToAdd.length, 'patient assignments');
+                  // Successfully added patient assignments
       }
 
       // Remove patient assignments
       if (patientsToRemove.length > 0) {
-        console.log('Removing patient assignments...');
+        // Removing patient assignments
         const removeAssignmentPromises = patientsToRemove.map(patientId =>
           apiDelete(`/paciente-modulos/${patientId}/${selectedModule.id}`)
         );
@@ -662,7 +658,7 @@ const BancoEjercicios = () => {
             assignment => !(assignment.modulo_id === selectedModule.id && patientsToRemove.includes(assignment.paciente_id))
           )
         );
-        console.log('Successfully removed', patientsToRemove.length, 'patient assignments');
+                  // Successfully removed patient assignments
       }
 
       // Success cleanup (moved outside and always executes)

@@ -175,7 +175,7 @@ const NuevaSesion = () => {
       setLoading(true);
       try {
         const data = await apiGet<Patient[]>('/pacientes/');        if (Array.isArray(data)) {
-          console.log("Patients data received:", data);
+          // Patients data received
           const mappedPatients: PatientFrontend[] = data.map(patient => ({
             id: patient.id.toString(),
             nombre: patient.nombre,
@@ -218,10 +218,7 @@ const NuevaSesion = () => {
   }, [selectedPatient]);
 
   const handleSaveSession = async () => {
-    console.log("handleSaveSession called");
-    console.log("Selected patient:", selectedPatient);
-    console.log("Session type:", sessionType);
-    console.log("User:", user);
+    // handleSaveSession called
     
     if (!selectedPatient) {
       toast.error("Por favor, selecciona un paciente");
@@ -230,13 +227,13 @@ const NuevaSesion = () => {
 
     // Validate required fields based on session type
     if (sessionType === "psicoterapia") {
-      console.log("Validating psicoterapia fields:", { notasPsicoterapia });
+              // Validating psicoterapia fields
       if (!notasPsicoterapia.trim()) {
         toast.error("Las notas son requeridas para sesiones de psicoterapia");
         return;
       }
     } else if (sessionType === "psicodelica") {
-      console.log("Validating psicodelica fields:", { intencion, tipoMedicina });
+              // Validating psicodelica fields
       if (!intencion.trim() || !tipoMedicina.trim()) {
         toast.error("La intención y tipo de medicina son requeridos para sesiones psicodélicas");
         return;
@@ -244,17 +241,17 @@ const NuevaSesion = () => {
     }
 
     try {
-      console.log("Starting session save process...");
+      // Starting session save process
       setLoading(true);
       
       // Validate terapeuta_id
       if (!user?.id) {
-        console.log("User ID validation failed:", user);
+        // User ID validation failed
         toast.error("No se pudo obtener la información del terapeuta. Por favor, vuelve a iniciar sesión.");
         return;
       }
       
-      console.log("Creating session with user ID:", user.id);
+              // Creating session with user ID
       
       const sessionData: SessionData = {
         paciente_id: parseInt(selectedPatient),
@@ -275,15 +272,15 @@ const NuevaSesion = () => {
         })
       };
 
-      console.log("Session data to send:", sessionData);
+              // Session data to send
 
       const response = await apiPost('/sesiones/', sessionData);
 
-      console.log("✅ Session saved successfully! About to show toast...");
+              // Session saved successfully
       
       // Show success notification with more details
       const patientName = patients.find(p => p.id === selectedPatient)?.nombre || 'el paciente';
-      console.log("Patient name for toast:", patientName);
+              // Patient name for toast
       
       if (videoUrl && transcriptPreview) {
         toast.success(`¡Sesión guardada exitosamente!`, {
@@ -302,12 +299,12 @@ const NuevaSesion = () => {
         });
       }
       
-      console.log("✅ Toast called, about to reset fields...");
+              // Toast called, about to reset fields
 
       // Reset all form fields
       resetAllFields();
       
-      console.log("✅ Fields reset complete");
+              // Fields reset complete
       
     } catch (error) {
       console.error('Error saving session:', error);
@@ -549,12 +546,7 @@ const NuevaSesion = () => {
           <Button
             className="w-full"
             onClick={() => {
-              console.log("Button clicked!");
-              console.log("Button disabled state:", loading || !selectedPatient || isVideoUploading || isTranscriptLoading);
-              console.log("Loading:", loading);
-              console.log("Selected patient:", selectedPatient);
-              console.log("Video uploading:", isVideoUploading);
-              console.log("Transcript loading:", isTranscriptLoading);
+                    // Button clicked
               handleSaveSession();
             }}
             disabled={loading || !selectedPatient || isVideoUploading || isTranscriptLoading}
