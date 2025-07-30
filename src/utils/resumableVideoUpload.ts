@@ -196,7 +196,7 @@ export class ResumableVideoUploadService {
     // This would involve checking the current upload status with Google Drive
     // and continuing from the last uploaded byte
     
-    console.log('Resume upload not yet implemented', { draftId, videoInfo });
+    // Resume upload not yet implemented
     
     // For now, return current state
     return {

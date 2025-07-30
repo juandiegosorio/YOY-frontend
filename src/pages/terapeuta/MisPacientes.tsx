@@ -46,7 +46,7 @@ const MisPacientes = () => {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
   
-  console.log('[MisPacientes] Component Render/Re-render. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading);
+      // Component render/re-render
 
   const [patients, setPatients] = useState<UnifiedPatient[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,25 +91,26 @@ const MisPacientes = () => {
   });
   const [loading, setLoading] = useState(true);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isCreatingPatient, setIsCreatingPatient] = useState(false);
 
   useEffect(() => {
     const fetchPatients = async () => {
       if (!user || !user.id) {
-        console.log('[MisPacientes] fetchPatients: Auth user or user.id not available. Aborting fetch.');
+        // Auth user or user.id not available, aborting fetch
         setLoading(false);
         setPatients([]);
         return;
       }      
       
-      console.log('[MisPacientes] fetchPatients: Attempting to fetch unified patients for therapist:', user.id);
+      // Attempting to fetch unified patients for therapist
       setLoading(true);
       try {
         const data = await apiGet<UnifiedPatient[]>('/pacientes/');
         
-        console.log('[MisPacientes] fetchPatients: Response data:', data);
+        // Response data received
         
         if (Array.isArray(data)) {
-          console.log('[MisPacientes] fetchPatients: Unified patients:', data);
+          // Unified patients data processed
           setPatients(data);
           
           // Fetch session counts for all patients
@@ -122,7 +123,7 @@ const MisPacientes = () => {
         console.error('[MisPacientes] Error fetching patients:', error);
         
         if (error instanceof Error && error.message.includes('Token expired')) {
-          console.log('[MisPacientes] Token expired error, not showing error toast');
+          // Token expired error, not showing error toast
           setPatients([]);
           setLoading(false);
           return;
@@ -137,23 +138,23 @@ const MisPacientes = () => {
       }
     };
 
-    console.log('[MisPacientes] useEffect for fetching patients. isAuthLoading:', isAuthLoading, 'isAuthenticated:', isAuthenticated);
+    // useEffect for fetching patients
     
     if (!isAuthLoading && isAuthenticated && user && localStorage.getItem('access_token')) {
-      console.log('[MisPacientes] Auth loaded and user is authenticated. Calling fetchPatients.');
+              // Auth loaded and user is authenticated, calling fetchPatients
       fetchPatients();
     } else if (!isAuthLoading && !isAuthenticated) {
-      console.log('[MisPacientes] Auth loaded but user is NOT authenticated. Clearing patients and stopping load indicator.');
+              // Auth loaded but user is NOT authenticated, clearing patients
       setPatients([]);
       setLoading(false);
     } else {
-      console.log('[MisPacientes] Auth is still loading or no token available. Waiting...');
+              // Auth is still loading or no token available, waiting
       setLoading(false);
     }
   }, [user, isAuthenticated, isAuthLoading]);
 
   useEffect(() => {
-    console.log('Current patients state:', patients);
+    // Current patients state
   }, [patients]);
 
   const filteredPatients = patients.filter(patient =>
@@ -172,66 +173,136 @@ const MisPacientes = () => {
   };
 
   const handleAddPatient = async () => {
-    console.log('[MisPacientes] handleAddPatient called. User:', user, 'isAuthenticated:', isAuthenticated, 'isAuthLoading:', isAuthLoading, 'newPatient:', newPatient);
-
-    // Validation for required fields
-    if (!newPatient.nombre || !newPatient.apellido || !newPatient.email || !newPatient.telefono) {
-      console.log('[MisPacientes] Validation failed: required fields missing.');
+    // Validation for required fields only
+    if (!newPatient.nombre?.trim() || !newPatient.apellido?.trim() || !newPatient.email?.trim() || !newPatient.telefono?.trim()) {
       toast.error("Error de validación", {
         description: "Por favor, rellena todos los campos obligatorios (nombre, apellido, email y teléfono).",
       });
       return;
     }
 
-    // Email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(newPatient.email)) {
+    // Email format validation (comprehensive)
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    const cleanEmail = newPatient.email.trim().toLowerCase();
+    
+    if (!emailRegex.test(cleanEmail)) {
       toast.error("Error de validación", {
-        description: "Por favor, ingresa un email válido.",
+        description: "Por favor, ingresa un email válido. Ejemplo: usuario@dominio.com",
+      });
+      return;
+    }
+    
+    // Check for common email issues
+    if (cleanEmail.length < 5) {
+      toast.error("Error de validación", {
+        description: "El email es demasiado corto.",
+      });
+      return;
+    }
+    
+    if (cleanEmail.length > 254) {
+      toast.error("Error de validación", {
+        description: "El email es demasiado largo.",
+      });
+      return;
+    }
+    
+    // Check for valid domain structure
+    const parts = cleanEmail.split('@');
+    if (parts.length !== 2) {
+      toast.error("Error de validación", {
+        description: "El email debe contener exactamente un símbolo @.",
+      });
+      return;
+    }
+    
+    const [localPart, domain] = parts;
+    
+    if (localPart.length === 0 || localPart.length > 64) {
+      toast.error("Error de validación", {
+        description: "La parte local del email (antes del @) no es válida.",
+      });
+      return;
+    }
+    
+    if (domain.length === 0 || domain.length > 253) {
+      toast.error("Error de validación", {
+        description: "El dominio del email no es válido.",
+      });
+      return;
+    }
+    
+    // Check for valid domain format
+    const domainRegex = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!domainRegex.test(domain)) {
+      toast.error("Error de validación", {
+        description: "El dominio del email no tiene un formato válido.",
       });
       return;
     }
 
-    // Phone format validation (basic)
-    const phoneRegex = /^[\d\s\-\+\(\)]+$/;
-    if (!phoneRegex.test(newPatient.telefono)) {
+    // Phone format validation (comprehensive)
+    const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
+    const cleanPhone = newPatient.telefono.replace(/[\s\-\(\)]/g, '');
+    
+    if (!phoneRegex.test(cleanPhone)) {
       toast.error("Error de validación", {
-        description: "Por favor, ingresa un número de teléfono válido.",
+        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
+      });
+      return;
+    }
+    
+    // Check minimum length (at least 7 digits for a valid phone number)
+    if (cleanPhone.length < 7) {
+      toast.error("Error de validación", {
+        description: "El número de teléfono debe tener al menos 7 dígitos.",
       });
       return;
     }
 
     if (!user || !user.id) {
-      console.log('[MisPacientes] Auth check failed: user or user.id missing. User:', user);
       toast.error("Error de Autenticación", {
         description: "No se pudo obtener la ID del terapeuta. Por favor, asegúrate de haber iniciado sesión.",
       });
       return;
     }
 
-    console.log('[MisPacientes] All checks passed. Proceeding to create unified patient.');
-
+    setIsCreatingPatient(true);
     try {
-      // Create unified patient data
-      const unifiedPatientData: CreateUnifiedPatientRequest = {
-        // Required fields
-        email: newPatient.email,
-        telefono_paciente: newPatient.telefono, // Use telefono as telefono_paciente for API compatibility
-        
-        // Patient personal information
-        nombre: newPatient.nombre,
-        apellido: newPatient.apellido,
-        edad: newPatient.edad,
-        estado_civil: newPatient.estado_civil,
-        profesion_ocupacion: newPatient.profesion_ocupacion,
-        nivel_escolaridad: newPatient.nivel_escolaridad,
+      // Clean up data - convert empty strings to null for optional fields
+      const cleanPatientData = {
+        ...newPatient,
+        edad: newPatient.edad || null,
+        estado_civil: newPatient.estado_civil?.trim() || null,
+        profesion_ocupacion: newPatient.profesion_ocupacion?.trim() || null,
+        nivel_escolaridad: newPatient.nivel_escolaridad?.trim() || null,
+        propuesta_terapia: newPatient.propuesta_terapia?.trim() || null,
         ha_hecho_terapia: newPatient.ha_hecho_terapia,
         ha_hecho_psicodelicos: newPatient.ha_hecho_psicodelicos,
         ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones,
-        propuesta_terapia: newPatient.propuesta_terapia,
+        fecha_nacimiento: newPatient.fecha_nacimiento?.trim() || null,
+      };
+
+      // Create unified patient data
+      const unifiedPatientData: CreateUnifiedPatientRequest = {
+        // Required fields
+        email: cleanPatientData.email,
+        telefono_paciente: cleanPatientData.telefono,
+        
+        // Patient personal information
+        nombre: cleanPatientData.nombre,
+        apellido: cleanPatientData.apellido,
+        edad: cleanPatientData.edad,
+        estado_civil: cleanPatientData.estado_civil,
+        profesion_ocupacion: cleanPatientData.profesion_ocupacion,
+        nivel_escolaridad: cleanPatientData.nivel_escolaridad,
+        ha_hecho_terapia: cleanPatientData.ha_hecho_terapia,
+        ha_hecho_psicodelicos: cleanPatientData.ha_hecho_psicodelicos,
+        ha_hecho_constelaciones: cleanPatientData.ha_hecho_constelaciones,
+        propuesta_terapia: cleanPatientData.propuesta_terapia,
         tipo_servicio: null, // Will be derived from sessions
-        telefono: newPatient.telefono,
-        fecha_nacimiento: newPatient.fecha_nacimiento,
+        telefono: cleanPatientData.telefono,
+        fecha_nacimiento: cleanPatientData.fecha_nacimiento,
         
         // Therapy-specific information (optional)
         fecha_ingreso: new Date().toISOString().split('T')[0], // Today's date
@@ -241,10 +312,10 @@ const MisPacientes = () => {
         plan_tratamiento: null
       };
 
-      console.log('[MisPacientes] Sending unified patient data to API:', unifiedPatientData);
+              // Sending unified patient data to API
       
       const createdPatientResponse = await apiPost<PatientCreationResponse>('/pacientes/', unifiedPatientData);
-      console.log('[MisPacientes] API Response:', createdPatientResponse);
+              // API Response received
       
       // Check if the response has the expected structure
       if (!createdPatientResponse || !createdPatientResponse.patient_id) {
@@ -304,6 +375,8 @@ const MisPacientes = () => {
           description: error instanceof Error ? error.message : "No se pudo crear el paciente. Por favor, intenta de nuevo.",
         });
       }
+    } finally {
+      setIsCreatingPatient(false);
     }
   };
 
@@ -397,7 +470,7 @@ const MisPacientes = () => {
           const sessions = await apiGet<any[]>(`/sesiones/paciente/${patient.id}`);
           counts[patient.id] = Array.isArray(sessions) ? sessions.length : 0;
         } catch (error) {
-          console.log(`Could not fetch sessions for patient ${patient.id}`);
+          // Could not fetch sessions for patient
           counts[patient.id] = 0;
         }
       })
@@ -428,17 +501,17 @@ const MisPacientes = () => {
 
   const refreshPatientsList = async () => {
     if (!user || !user.id) {
-      console.log('[refreshPatientsList] User not available');
+      // User not available
       return;
     }      
     
-    console.log('[refreshPatientsList] Refreshing patients list');
+          // Refreshing patients list
     setLoading(true);
     try {
       const data = await apiGet<UnifiedPatient[]>('/pacientes/');
       
       if (Array.isArray(data)) {
-        console.log('[refreshPatientsList] Updated patients:', data);
+        // Updated patients data
         setPatients(data);
         
         // Fetch session counts for all patients
@@ -735,11 +808,11 @@ const MisPacientes = () => {
                </div>
              </div>
              <DialogFooter>
-               <Button type="button" variant="outline" onClick={() => setIsAddPatientOpen(false)}>
+               <Button type="button" variant="outline" onClick={() => setIsAddPatientOpen(false)} disabled={isCreatingPatient}>
                  Cancelar
                </Button>
-               <Button type="submit">
-                 Guardar paciente
+               <Button type="submit" disabled={isCreatingPatient}>
+                 {isCreatingPatient ? "Creando paciente..." : "Guardar paciente"}
                </Button>
              </DialogFooter>
            </form>

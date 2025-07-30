@@ -23,6 +23,7 @@ interface RegistrationData {
   invitation_token: string;
   nombre: string;
   apellido: string;
+  telefono: string;
   edad: number | null;
   fecha_nacimiento: string | null;
   estado_civil: string | null;
@@ -49,6 +50,7 @@ export default function InvitedRegisterPage() {
     invitation_token: token || '',
     nombre: '',
     apellido: '',
+    telefono: '',
     edad: null,
     fecha_nacimiento: null,
     estado_civil: null,
@@ -100,8 +102,39 @@ export default function InvitedRegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.nombre || !formData.apellido || !formData.password) {
-      toast.error("Por favor completa todos los campos requeridos");
+    // Validation for required fields
+    if (!formData.nombre?.trim() || !formData.apellido?.trim() || !formData.telefono?.trim() || !formData.password) {
+      toast.error("Por favor completa todos los campos requeridos (nombre, apellido, teléfono y contraseña)");
+      return;
+    }
+
+    // Email validation (email comes from invitation, but validate format)
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    const cleanEmail = invitationDetails?.email?.trim().toLowerCase() || '';
+    
+    if (!emailRegex.test(cleanEmail)) {
+      toast.error("Error de validación", {
+        description: "El email de la invitación no es válido.",
+      });
+      return;
+    }
+
+    // Phone format validation (comprehensive)
+    const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
+    const cleanPhone = formData.telefono.replace(/[\s\-\(\)]/g, '');
+    
+    if (!phoneRegex.test(cleanPhone)) {
+      toast.error("Error de validación", {
+        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
+      });
+      return;
+    }
+    
+    // Check minimum length (at least 7 digits for a valid phone number)
+    if (cleanPhone.length < 7) {
+      toast.error("Error de validación", {
+        description: "El número de teléfono debe tener al menos 7 dígitos.",
+      });
       return;
     }
 
@@ -216,6 +249,18 @@ export default function InvitedRegisterPage() {
                     required
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="telefono">Teléfono *</Label>
+                <Input
+                  id="telefono"
+                  type="tel"
+                  value={formData.telefono}
+                  onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
+                  placeholder="+1234567890"
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
