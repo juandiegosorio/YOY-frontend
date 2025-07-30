@@ -120,20 +120,44 @@ export default function InvitedRegisterPage() {
     }
 
     // Phone format validation (comprehensive)
-    const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
     const cleanPhone = formData.telefono.replace(/[\s\-\(\)]/g, '');
     
+    // Check minimum length first (at least 7 digits for a valid phone number)
+    if (cleanPhone.length < 7) {
+      toast.error("Error de validación", {
+        description: "El número de teléfono debe tener al menos 7 dígitos.",
+      });
+      return;
+    }
+    
+    // Check maximum length (no more than 16 digits including country code)
+    if (cleanPhone.length > 16) {
+      toast.error("Error de validación", {
+        description: "El número de teléfono es demasiado largo.",
+      });
+      return;
+    }
+    
+    // Validate phone format
+    const phoneRegex = /^[\+]?[1-9][\d]{6,15}$/;
     if (!phoneRegex.test(cleanPhone)) {
       toast.error("Error de validación", {
         description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
       });
       return;
     }
-    
-    // Check minimum length (at least 7 digits for a valid phone number)
-    if (cleanPhone.length < 7) {
+
+    // Age validation
+    if (formData.edad !== null && formData.edad < 0) {
       toast.error("Error de validación", {
-        description: "El número de teléfono debe tener al menos 7 dígitos.",
+        description: "La edad no puede ser negativa.",
+      });
+      return;
+    }
+    
+    if (formData.edad !== null && formData.edad > 150) {
+      toast.error("Error de validación", {
+        description: "La edad no puede ser mayor a 150 años.",
       });
       return;
     }
@@ -270,7 +294,24 @@ export default function InvitedRegisterPage() {
                     id="edad"
                     type="number"
                     value={formData.edad || ''}
-                    onChange={(e) => setFormData({ ...formData, edad: e.target.value ? parseInt(e.target.value) : null })}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === '') {
+                        setFormData({ ...formData, edad: null });
+                      } else {
+                        const numValue = parseInt(value, 10);
+                        if (!isNaN(numValue) && numValue >= 0) {
+                          setFormData({ ...formData, edad: numValue });
+                        }
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      // Prevent minus sign, e, and other non-numeric characters
+                      if (['-', 'e', 'E', '+'].includes(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
+                    min="0"
                   />
                 </div>
                 <div className="space-y-2">

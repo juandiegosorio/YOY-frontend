@@ -241,21 +241,45 @@ const MisPacientes = () => {
       return;
     }
 
-    // Phone format validation (comprehensive)
-    const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
-    const cleanPhone = newPatient.telefono.replace(/[\s\-\(\)]/g, '');
-    
-    if (!phoneRegex.test(cleanPhone)) {
+    // Age validation
+    if (newPatient.edad !== null && newPatient.edad < 0) {
       toast.error("Error de validación", {
-        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
+        description: "La edad no puede ser negativa.",
       });
       return;
     }
     
-    // Check minimum length (at least 7 digits for a valid phone number)
+    if (newPatient.edad !== null && newPatient.edad > 150) {
+      toast.error("Error de validación", {
+        description: "La edad no puede ser mayor a 150 años.",
+      });
+      return;
+    }
+
+    // Phone format validation (comprehensive)
+    const cleanPhone = newPatient.telefono.replace(/[\s\-\(\)]/g, '');
+    
+    // Check minimum length first (at least 7 digits for a valid phone number)
     if (cleanPhone.length < 7) {
       toast.error("Error de validación", {
         description: "El número de teléfono debe tener al menos 7 dígitos.",
+      });
+      return;
+    }
+    
+    // Check maximum length (no more than 16 digits including country code)
+    if (cleanPhone.length > 16) {
+      toast.error("Error de validación", {
+        description: "El número de teléfono es demasiado largo.",
+      });
+      return;
+    }
+    
+    // Validate phone format
+    const phoneRegex = /^[\+]?[1-9][\d]{6,15}$/;
+    if (!phoneRegex.test(cleanPhone)) {
+      toast.error("Error de validación", {
+        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
       });
       return;
     }
@@ -727,9 +751,25 @@ const MisPacientes = () => {
                    id="edad"
                    type="number"
                    value={newPatient.edad === null ? '' : newPatient.edad} 
-                   onChange={(e) => setNewPatient({ ...newPatient, edad: e.target.value ? parseInt(e.target.value, 10) : null })}
+                   onChange={(e) => {
+                     const value = e.target.value;
+                     if (value === '') {
+                       setNewPatient({ ...newPatient, edad: null });
+                     } else {
+                       const numValue = parseInt(value, 10);
+                       if (!isNaN(numValue) && numValue >= 0) {
+                         setNewPatient({ ...newPatient, edad: numValue });
+                       }
+                     }
+                   }}
+                   onKeyDown={(e) => {
+                     // Prevent minus sign, e, and other non-numeric characters
+                     if (['-', 'e', 'E', '+'].includes(e.key)) {
+                       e.preventDefault();
+                     }
+                   }}
                    placeholder="Edad (opcional)"
-                   min="0" 
+                   min="0"
                  />
                </div>
                <div className="space-y-1">
