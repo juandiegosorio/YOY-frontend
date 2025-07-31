@@ -1,5 +1,5 @@
 // Resumable Video Upload Service for Session Drafts
-import { GoogleDriveUploader, UploadProgress, UploadResult } from './googleDriveUpload';
+import { S3VideoUploader, UploadProgress, UploadResult } from './s3VideoUpload';
 import { updateSessionDraft, ArchivoVideoInfo } from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -12,7 +12,6 @@ export interface VideoUploadOptions {
   draftId: string;
   onProgress?: (progress: UploadProgress) => void;
   onStateChange?: (state: VideoUploadState) => void;
-  accessToken: string;
 }
 
 export interface VideoUploadState {
@@ -27,7 +26,6 @@ export interface VideoUploadState {
 
 export class ResumableVideoUploadService {
   private static readonly CHUNK_SIZE = 256 * 1024; // 256KB chunks
-  private static readonly MAIN_FOLDER_NAME = 'YOY - Videos de Sesiones';
 
   /**
    * Start a new video upload or resume an existing one
@@ -41,13 +39,12 @@ export class ResumableVideoUploadService {
       numSpeakers,
       draftId,
       onProgress,
-      onStateChange,
-      accessToken
+      onStateChange
     } = options;
 
     try {
       // Initialize uploader
-      const uploader = new GoogleDriveUploader(accessToken);
+      const uploader = new S3VideoUploader();
       
       // Update draft with initial upload state
       const initialVideoInfo: ArchivoVideoInfo = {
@@ -69,19 +66,9 @@ export class ResumableVideoUploadService {
       };
       onStateChange?.(initialState);
 
-      // Create folder structure
-      const folderResult = await this.createFolderStructure(
-        uploader,
-        patientName,
-        new Date(sessionDate).getFullYear().toString()
-      );
-
-      if (!folderResult.success) {
-        throw new Error(folderResult.error || 'Failed to create folder structure');
-      }
-
-      // Generate file name
+      // Generate file name and custom path for S3
       const fileName = this.generateFileName(patientName, sessionNumber, sessionDate, file.name);
+      const customPath = this.generateS3Path(patientName, sessionDate);
 
       // Start upload with progress tracking
       const uploadState: VideoUploadState = {
@@ -96,7 +83,7 @@ export class ResumableVideoUploadService {
       const uploadResult = await uploader.uploadVideo({
         file,
         fileName,
-        folderId: folderResult.folderId,
+        customPath,
         chunkSize: this.CHUNK_SIZE,
         onProgress: async (progress) => {
           // Update local state
@@ -188,7 +175,6 @@ export class ResumableVideoUploadService {
     draftId: string,
     file: File,
     videoInfo: ArchivoVideoInfo,
-    accessToken: string,
     onProgress?: (progress: UploadProgress) => void,
     onStateChange?: (state: VideoUploadState) => void
   ): Promise<VideoUploadState> {
@@ -245,39 +231,12 @@ export class ResumableVideoUploadService {
   }
 
   /**
-   * Create folder structure for organizing videos
+   * Generate S3 path for organizing videos
    */
-  private static async createFolderStructure(
-    uploader: GoogleDriveUploader,
-    patientName: string,
-    year: string
-  ): Promise<{ success: boolean; folderId?: string; error?: string }> {
-    try {
-      // Create main folder
-      const mainFolderResult = await uploader.createFolder(this.MAIN_FOLDER_NAME);
-      if (!mainFolderResult.success) {
-        return mainFolderResult;
-      }
-
-      // Create year folder
-      const yearFolderResult = await uploader.createFolder(year, mainFolderResult.folderId);
-      if (!yearFolderResult.success) {
-        return yearFolderResult;
-      }
-
-      // Create patient folder
-      const patientFolderResult = await uploader.createFolder(
-        this.sanitizeFolderName(patientName),
-        yearFolderResult.folderId
-      );
-
-      return patientFolderResult;
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Folder creation failed'
-      };
-    }
+  private static generateS3Path(patientName: string, sessionDate: string): string {
+    const year = new Date(sessionDate).getFullYear().toString();
+    const sanitizedPatientName = this.sanitizeFolderName(patientName);
+    return `videos/${year}/${sanitizedPatientName}`;
   }
 
   /**
