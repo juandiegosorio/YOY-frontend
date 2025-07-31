@@ -214,12 +214,12 @@ export default function EjerciciosSugeridos() {
   };
 
   const getFileExtension = (url?: string): string => {
-    if (!url) return '';
+    if (!url || typeof url !== 'string') return '';
     return url.split('.').pop()?.toLowerCase() || '';
   };
 
   const getFileType = (url?: string): string => {
-    if (!url) return 'Archivo';
+    if (!url || typeof url !== 'string') return 'Archivo';
     const extension = getFileExtension(url);
     if (['pdf'].includes(extension)) return 'PDF';
     if (['mp3', 'wav', 'm4a'].includes(extension)) return 'Audio';
@@ -1098,7 +1098,7 @@ export default function EjerciciosSugeridos() {
                         {getFileType(selectedExercise.archivo_url)}
                       </Badge>
                       <span className="text-sm text-muted-foreground">
-                        {selectedExercise.archivo_url.split('/').pop()?.split('?')[0] || 'archivo'}
+                        {selectedExercise.archivo_url && typeof selectedExercise.archivo_url === 'string' ? selectedExercise.archivo_url.split('/').pop()?.split('?')[0] || 'archivo' : 'archivo'}
                       </span>
                     </div>
                     <div className="flex gap-2">
