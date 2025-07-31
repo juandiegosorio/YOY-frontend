@@ -213,11 +213,13 @@ export default function EjerciciosSugeridos() {
     });
   };
 
-  const getFileExtension = (url: string): string => {
+  const getFileExtension = (url?: string): string => {
+    if (!url) return '';
     return url.split('.').pop()?.toLowerCase() || '';
   };
 
-  const getFileType = (url: string): string => {
+  const getFileType = (url?: string): string => {
+    if (!url) return 'Archivo';
     const extension = getFileExtension(url);
     if (['pdf'].includes(extension)) return 'PDF';
     if (['mp3', 'wav', 'm4a'].includes(extension)) return 'Audio';
