@@ -12,7 +12,8 @@ import {
   Check,
   MoreVertical,
   BookOpen,
-  Dumbbell
+  Dumbbell,
+  DownloadCloud
 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -57,13 +58,15 @@ import {
 import { PatientFrontend, UnifiedPatient } from '@/types/patient';
 import ExerciseFileUpload from '@/components/ExerciseFileUpload';
 import FilePreview from '@/components/FilePreview';
+import { useAuth } from '@/hooks/useAuth';
+import { createS3ExerciseUploader } from '@/utils/s3ExerciseUpload';
 
 interface Exercise {
   id: number;
   titulo: string;
   descripcion: string | null;
   categoria: string | null;
-  archivo_url: string | null;
+  archivo_url: string[] | null;  // Changed to array for multiple files
   fecha_creacion: string;
   terapeuta_id?: string;
 }
@@ -106,6 +109,8 @@ const categorias = [
 ];
 
 const BancoEjercicios = () => {
+  const { user } = useAuth();
+  
   // State for exercises
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -119,9 +124,8 @@ const BancoEjercicios = () => {
     titulo: "",
     descripcion: "",
     categoria: "",
-    archivo_url: "",
-    archivo_id: "",
-    archivo_nombre: "",
+    archivo_url: [] as string[],
+    archivo_ids: [] as string[],
   });
 
   // State for modules
@@ -331,7 +335,7 @@ const BancoEjercicios = () => {
       }
 
       setIsAddExerciseOpen(false);
-      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
+      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: [], archivo_ids: [] });
       setSelectedPatients([]);
 
       toast({
@@ -420,7 +424,7 @@ const BancoEjercicios = () => {
     if (!exerciseToDelete) return;
 
     try {
-      await apiDelete(`ejercicios/${exerciseToDelete}`);
+      await apiDelete(`/ejercicios/${exerciseToDelete}`);
       setExercises(exercises.filter(ex => ex.id !== exerciseToDelete));
       setIsDeleteExerciseDialogOpen(false);
       setExerciseToDelete(null);
@@ -750,16 +754,136 @@ const BancoEjercicios = () => {
     }
   };
 
+  // Helper function to extract filename from URL
+  const getFileNameFromUrl = (url: string, index: number): string => {
+    return url.split('/').pop() || `archivo_${index + 1}`;
+  };
+
   // Handle file upload completion
-  const handleFileUploadComplete = (fileUrl: string, fileId: string, fileName: string) => {
-    setNewExercise({
-      titulo: selectedExercise?.titulo || "",
-      descripcion: selectedExercise?.descripcion || "",
-      categoria: selectedExercise?.categoria || "",
-      archivo_url: fileUrl,
-      archivo_id: fileId,
-      archivo_nombre: fileName
-    });
+  const handleFileUploadComplete = (fileUrl: string, fileKey: string, fileName: string) => {
+    setNewExercise(prev => ({
+      ...prev,
+      archivo_url: [...prev.archivo_url, fileUrl],
+      archivo_ids: [...prev.archivo_ids, fileKey]
+    }));
+  };
+
+  // Handle file deletion
+  const handleFileDelete = async (fileKey: string) => {
+    try {
+      const response = await fetch('/aws-s3/delete-file', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          file_key: fileKey
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete file');
+      }
+
+      // Remove the file from the exercise arrays
+      setNewExercise(prev => ({
+        ...prev,
+        archivo_url: prev.archivo_url.filter((_, index) => prev.archivo_ids[index] !== fileKey),
+        archivo_ids: prev.archivo_ids.filter(id => id !== fileKey)
+      }));
+
+      toast({
+        title: "Éxito",
+        description: "Archivo eliminado correctamente.",
+      });
+    } catch (error) {
+      console.error("Error deleting file:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo eliminar el archivo. Por favor, intenta de nuevo.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle file download
+  const handleDownloadFile = async (fileUrl: string, fileName?: string) => {
+    try {
+      const uploader = createS3ExerciseUploader();
+      const fileKey = fileUrl.replace('/aws-s3/files/', '');
+      const result = await uploader.getDownloadUrl(fileKey);
+      
+      if (result.success && result.downloadUrl) {
+        const link = document.createElement('a');
+        link.href = result.downloadUrl;
+        link.download = fileName || 'archivo';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast({
+          title: "Descarga iniciada",
+          description: "El archivo se está descargando.",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || "Error al descargar el archivo.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Error al descargar el archivo.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle download all files
+  const handleDownloadAllFiles = async (exercise: Exercise) => {
+    if (!exercise.archivo_url || exercise.archivo_url.length === 0) {
+      toast({
+        title: "Sin archivos",
+        description: "Este ejercicio no tiene archivos para descargar.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const uploader = createS3ExerciseUploader();
+      
+      for (let i = 0; i < exercise.archivo_url.length; i++) {
+        const fileUrl = exercise.archivo_url[i];
+        const fileKey = fileUrl.replace('/aws-s3/files/', '');
+        const result = await uploader.getDownloadUrl(fileKey);
+        
+        if (result.success && result.downloadUrl) {
+          const link = document.createElement('a');
+          link.href = result.downloadUrl;
+          link.download = `ejercicio_${exercise.id}_archivo_${i + 1}`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          
+          // Small delay between downloads
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+      
+      toast({
+        title: "Descarga completada",
+        description: "Todos los archivos se han descargado.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Error al descargar los archivos.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Filter functions
@@ -775,7 +899,26 @@ const BancoEjercicios = () => {
 
   // Render functions
   const renderExerciseCard = (exercise: Exercise) => (
-    <Card key={exercise.id} className="overflow-hidden">
+    <Card 
+      key={exercise.id} 
+      className="overflow-hidden h-48 cursor-pointer hover:shadow-md transition-shadow"
+      onClick={() => {
+        setSelectedExercise(exercise);
+        setNewExercise({
+          titulo: exercise.titulo,
+          descripcion: exercise.descripcion || "",
+          categoria: exercise.categoria || "",
+          archivo_url: exercise.archivo_url || [],
+          archivo_ids: [],
+        });
+        // Pre-populate selected patients for this exercise
+        const assignedPatients = exercisePatientAssignments
+          .filter(assignment => assignment.ejercicio_id === exercise.id)
+          .map(assignment => assignment.paciente_id);
+        setSelectedPatients(assignedPatients);
+        setIsExerciseDetailOpen(true);
+      }}
+    >
       <CardHeader className="p-4 bg-therapy-light-cream/30">
         <div className="flex justify-between items-start">
           <div className="flex items-center space-x-4">
@@ -788,22 +931,22 @@ const BancoEjercicios = () => {
             </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
               <Button variant="ghost" size="icon">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setSelectedExercise(exercise);
                   setNewExercise({
                     titulo: exercise.titulo,
                     descripcion: exercise.descripcion || "",
                     categoria: exercise.categoria || "",
-                    archivo_url: exercise.archivo_url || "",
-                    archivo_id: "",
-                    archivo_nombre: "",
+                    archivo_url: exercise.archivo_url || [],
+                    archivo_ids: [],
                   });
                   // Pre-populate selected patients for this exercise
                   const assignedPatients = exercisePatientAssignments
@@ -817,15 +960,15 @@ const BancoEjercicios = () => {
                 <span>Ver detalles</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setSelectedExercise(exercise);
                   setNewExercise({
                     titulo: exercise.titulo,
                     descripcion: exercise.descripcion || "",
                     categoria: exercise.categoria || "",
-                    archivo_url: exercise.archivo_url || "",
-                    archivo_id: "",
-                    archivo_nombre: "",
+                    archivo_url: exercise.archivo_url || [],
+                    archivo_ids: [],
                   });
                   // Pre-populate selected patients for this exercise
                   const assignedPatients = exercisePatientAssignments
@@ -839,7 +982,8 @@ const BancoEjercicios = () => {
                 <span>Editar</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setExerciseToDelete(exercise.id);
                   setIsDeleteExerciseDialogOpen(true);
                 }}
@@ -854,14 +998,15 @@ const BancoEjercicios = () => {
       </CardHeader>
       <CardContent className="p-4">
         {exercise.descripcion && (
-          <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
+          <p className="text-sm text-gray-600 mb-2 line-clamp-2">{exercise.descripcion}</p>
         )}
-        {exercise.archivo_url && (
-          <FilePreview 
-            url={exercise.archivo_url} 
-            compact={true}
-            showTitle={false}
-          />
+        {exercise.archivo_url && exercise.archivo_url.length > 0 && (
+          <div className="flex items-center space-x-2">
+            <FileText className="h-4 w-4 text-gray-500" />
+            <span className="text-sm text-gray-600">
+              {exercise.archivo_url.length} archivo{exercise.archivo_url.length !== 1 ? 's' : ''}
+            </span>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -1029,16 +1174,47 @@ const BancoEjercicios = () => {
                 <p className="text-sm text-gray-600">{selectedExercise.descripcion}</p>
               </div>
             )}
-            {selectedExercise?.archivo_url && (
-                    <div>
-                <h3 className="text-sm font-semibold mb-2">Archivo adjunto</h3>
-                <FilePreview 
-                  url={selectedExercise.archivo_url} 
-                  title="Archivo del Ejercicio"
-                  compact={true}
-                  showTitle={false}
-                />
-                    </div>
+            {selectedExercise?.archivo_url && selectedExercise.archivo_url.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-semibold">Archivos adjuntos</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownloadAllFiles(selectedExercise!)}
+                    className="flex items-center space-x-2"
+                  >
+                    <DownloadCloud className="h-4 w-4" />
+                    <span>Descargar todos</span>
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {selectedExercise.archivo_url.map((url, index) => {
+                    // Extract filename from URL path
+                    const fileName = url.split('/').pop() || `archivo_${index + 1}`;
+                    return (
+                      <div key={index} className="flex items-center justify-between p-3 border rounded-lg bg-gray-50">
+                        <div className="flex items-center space-x-3">
+                          <FileText className="h-5 w-5 text-gray-600" />
+                          <div>
+                            <p className="text-sm font-medium">{fileName}</p>
+                            <p className="text-xs text-gray-500">Archivo {index + 1}</p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDownloadFile(url, fileName)}
+                          className="flex items-center space-x-2"
+                        >
+                          <Download className="h-4 w-4" />
+                          <span>Descargar</span>
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
             <div>
               <h3 className="text-sm font-semibold mb-2">Pacientes asignados</h3>
@@ -1271,13 +1447,36 @@ const BancoEjercicios = () => {
                   </SelectContent>
                 </Select>
                 </div>
-                <div className="space-y-2">
-                <Label htmlFor="archivo_url">Archivo del Ejercicio</Label>
+                              <div className="space-y-2">
+                <Label htmlFor="archivo_url">Archivos del Ejercicio</Label>
                 <ExerciseFileUpload
                   onUploadComplete={handleFileUploadComplete}
                   disabled={false}
+                  therapistId={user?.id}
                 />
-                </div>
+                {newExercise.archivo_url.length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    {newExercise.archivo_url.map((url, index) => (
+                      <div key={index} className="p-3 border rounded-md bg-gray-50">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <FileText className="h-4 w-4 text-blue-600" />
+                            <span className="text-sm font-medium">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleFileDelete(newExercise.archivo_ids[index])}
+                            className="text-red-600 hover:text-red-800"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
                 <div className="space-y-2">
                   <Label>Asignar a Pacientes</Label>
                   <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
@@ -1378,11 +1577,34 @@ const BancoEjercicios = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-archivo_url">Archivo del Ejercicio</Label>
+                <Label htmlFor="edit-archivo_url">Archivos del Ejercicio</Label>
                 <ExerciseFileUpload
                   onUploadComplete={handleFileUploadComplete}
                   disabled={false}
+                  therapistId={user?.id}
                 />
+                {newExercise.archivo_url.length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    {newExercise.archivo_url.map((url, index) => (
+                      <div key={index} className="p-3 border rounded-md bg-gray-50">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <FileText className="h-4 w-4 text-blue-600" />
+                            <span className="text-sm font-medium">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleFileDelete(newExercise.archivo_ids[index])}
+                            className="text-red-600 hover:text-red-800"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Pacientes Asignados</Label>

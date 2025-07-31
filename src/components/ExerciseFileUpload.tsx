@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Upload, File, X, CheckCircle, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { GoogleDriveUploader, UploadProgress, UploadResult, getGoogleAccessToken } from '@/utils/googleDriveUpload';
+import { createS3ExerciseUploader, UploadProgress, UploadResult } from '@/utils/s3ExerciseUpload';
 
 interface ExerciseFileUploadProps {
   onUploadComplete: (fileUrl: string, fileId: string, fileName: string) => void;
@@ -12,6 +12,8 @@ interface ExerciseFileUploadProps {
   disabled?: boolean;
   acceptedFileTypes?: string[];
   maxFileSize?: number; // in bytes
+  therapistId?: string;
+  exerciseId?: string;
 }
 
 interface UploadState {
@@ -45,7 +47,9 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
     'audio/wav',
     'audio/mp3'
   ],
-  maxFileSize = 500 * 1024 * 1024 // 500MB default
+  maxFileSize = 500 * 1024 * 1024, // 500MB default
+  therapistId,
+  exerciseId
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadState, setUploadState] = useState<UploadState>({
@@ -150,26 +154,8 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
     }
   }, []);
 
-  const generateFileName = (originalName: string): string => {
-    const extension = originalName.split('.').pop();
-    const nameWithoutExtension = originalName.replace(/\.[^/.]+$/, "");
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    return `ejercicio_${nameWithoutExtension}_${timestamp}.${extension}`;
-  };
-
-  const uploadToGoogleDrive = async () => {
+  const uploadToS3 = async () => {
     if (!selectedFile) return;
-
-    // Check for Google access token
-    const accessToken = getGoogleAccessToken();
-    if (!accessToken) {
-      setUploadState(prev => ({
-        ...prev,
-        error: 'No se encontró token de Google Drive. Por favor, inicia sesión en Google Drive.'
-      }));
-      onUploadError?.('No se encontró token de Google Drive');
-      return;
-    }
 
     setUploadState(prev => ({
       ...prev,
@@ -181,14 +167,8 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
     onUploadStart?.();
 
     try {
-      const uploader = new GoogleDriveUploader(accessToken);
-      const fileName = generateFileName(selectedFile.name);
-
-      // Create or find the exercises folder
-      const folderResult = await uploader.createFolder('Ejercicios Terapeuticos');
-      if (!folderResult.success) {
-        throw new Error(folderResult.error || 'Failed to create exercises folder');
-      }
+      const uploader = createS3ExerciseUploader();
+      const fileName = selectedFile.name; // Use original file name
 
       const onProgress = (progress: UploadProgress) => {
         setUploadState(prev => ({
@@ -199,14 +179,15 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
         }));
       };
 
-      const result: UploadResult = await uploader.uploadVideo({
+      const result: UploadResult = await uploader.uploadExerciseFile({
         file: selectedFile,
         fileName,
-        folderId: folderResult.folderId,
+        therapistId,
+        exerciseId,
         onProgress
       });
 
-      if (result.success && result.fileUrl && result.fileId) {
+      if (result.success && result.fileUrl && result.fileKey) {
         setUploadState(prev => ({
           ...prev,
           isUploading: false,
@@ -216,10 +197,10 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
         }));
 
         toast.success("Archivo subido exitosamente", {
-          description: `${fileName} se ha subido a Google Drive correctamente.`,
+          description: `${fileName} se ha subido a S3 correctamente.`,
         });
 
-        onUploadComplete(result.fileUrl, result.fileId, fileName);
+        onUploadComplete(result.fileUrl, result.fileKey, fileName);
       } else {
         throw new Error(result.error || 'Upload failed');
       }
@@ -318,7 +299,7 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
           {uploadState.isUploading && (
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span>Subiendo a Google Drive...</span>
+                <span>Subiendo archivo...</span>
                 <span>{uploadState.progress}%</span>
               </div>
               <Progress value={uploadState.progress} className="w-full" />
@@ -336,9 +317,9 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
           )}
 
           {!uploadState.isUploading && !uploadState.error && (
-            <Button onClick={uploadToGoogleDrive} className="w-full" disabled={disabled}>
+            <Button onClick={uploadToS3} className="w-full" disabled={disabled}>
               <Upload className="mr-2 h-4 w-4" />
-              Subir a Google Drive
+              Subir archivo
             </Button>
           )}
         </div>
@@ -357,7 +338,7 @@ const ExerciseFileUpload: React.FC<ExerciseFileUploadProps> = ({
                 rel="noopener noreferrer"
                 className="text-blue-600 hover:text-blue-800 text-sm"
               >
-                Ver archivo en Google Drive
+                Ver archivo
               </a>
             </div>
             <Button
