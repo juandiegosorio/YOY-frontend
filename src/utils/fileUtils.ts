@@ -1,4 +1,4 @@
-// Utility functions for file handling and Google Drive URL manipulation
+// Utility functions for file handling and URL manipulation
 
 export interface FileInfo {
   url: string;
@@ -9,12 +9,12 @@ export interface FileInfo {
 }
 
 /**
- * Extract file ID from Google Drive URL
+ * Extract file ID from URL
  */
 export const extractGoogleDriveFileId = (url: string): string | null => {
   if (!url) return null;
   
-  // Handle different Google Drive URL formats
+  // Handle different URL formats
   const patterns = [
     /\/file\/d\/([a-zA-Z0-9-_]+)/,  // Standard share URL
     /id=([a-zA-Z0-9-_]+)/,          // Direct link format
@@ -32,7 +32,7 @@ export const extractGoogleDriveFileId = (url: string): string | null => {
 };
 
 /**
- * Convert Google Drive URL to embeddable format
+ * Convert URL to embeddable format
  */
 export const getGoogleDriveEmbedUrl = (url: string, type: 'preview' | 'view' | 'download' = 'preview'): string | null => {
   const fileId = extractGoogleDriveFileId(url);
@@ -51,7 +51,7 @@ export const getGoogleDriveEmbedUrl = (url: string, type: 'preview' | 'view' | '
 };
 
 /**
- * Get direct image URL from Google Drive
+ * Get direct image URL
  */
 export const getGoogleDriveImageUrl = (url: string): string | null => {
   const fileId = extractGoogleDriveFileId(url);
@@ -153,7 +153,7 @@ export const getFileTypeName = (type: FileInfo['type']): string => {
 };
 
 /**
- * Check if a URL is a valid Google Drive URL
+ * Check if a URL is a valid URL
  */
 export const isGoogleDriveUrl = (url: string): boolean => {
   return url.includes('drive.google.com') && extractGoogleDriveFileId(url) !== null;

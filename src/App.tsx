@@ -10,7 +10,7 @@ import { GoogleAuthProvider } from '@/config/OAuthConfig';
 import Index from '@/pages/Index';
 import Features from '@/pages/Features';
 import About from '@/pages/About';
-import Contact from '@/pages/Contact';
+
 import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
 import UnauthorizedPage from '@/pages/UnauthorizedPage';
@@ -85,7 +85,7 @@ const App: React.FC = () => {
                 <Route path="/" element={<Index />} />
                 <Route path="/features" element={<Features />} />
                 <Route path="/about" element={<About />} />
-                <Route path="/contact" element={<Contact />} />
+        
                 <Route path="/login" element={<LoginPage />} />
                 {/* Register page temporarily disabled - only invited users can register */}
                 {/* <Route path="/register" element={<RegisterPage />} /> */}

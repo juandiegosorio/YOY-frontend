@@ -11,7 +11,7 @@ const About = () => {
           
           <div className="space-y-6 text-therapy-deep-purple">
             <p>
-              YOY fue fundada por un equipo de terapeutas y expertos en tecnología que reconocieron la necesidad de una 
+              YOY fue fundada por María Lucía Upegui y expertos en tecnología que reconocieron la necesidad de una 
               plataforma moderna para la gestión de sesiones de terapia.
             </p>
             

@@ -107,7 +107,7 @@ const NuevaSesion = () => {
       });
     } else {
       toast.success("Video subido correctamente", {
-        description: "El video se ha subido a Google Drive.",
+        description: "El video se ha subido correctamente.",
         duration: 3000,
       });
     }

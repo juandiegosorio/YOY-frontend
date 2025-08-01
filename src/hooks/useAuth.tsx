@@ -303,7 +303,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  // Refresh token function - for Google Drive API needs
+  // Refresh token function
   const refreshToken = async (): Promise<string | null> => {
     try {
       // For a real implementation, you would call your API to refresh the token

@@ -9,7 +9,7 @@ const testimonials = [
     image: "/placeholder.svg"
   },
   {
-    content: "Como terapeuta con una práctica ocupada, la función de transcripción automática por sí sola me ha ahorrado horas cada semana. La integración segura con Google Drive me da tranquilidad sobre la seguridad de los datos.",
+    content: "Como terapeuta con una práctica ocupada, la función de transcripción automática por sí sola me ha ahorrado horas cada semana. La seguridad de los datos me da tranquilidad.",
     author: "Dr. Miguel Chen",
     title: "Terapeuta Cognitivo Conductual",
     image: "/placeholder.svg"

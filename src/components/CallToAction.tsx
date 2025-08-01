@@ -1,7 +1,14 @@
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 const CallToAction = () => {
+  const navigate = useNavigate();
+
+  const handleGetStarted = () => {
+    navigate('/login');
+  };
+
   return (
     <section className="py-16 bg-gradient-to-br from-therapy-blue via-therapy-magenta to-therapy-teal">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -16,7 +23,10 @@ const CallToAction = () => {
             </p>
           </div>
           <div className="mt-8 md:mt-0 md:flex md:flex-shrink-0 md:items-center">
-            <Button className="w-full md:w-auto bg-therapy-landingYellow hover:bg-therapy-landingYellow/90 text-gray-900 px-8 py-6 text-lg font-semibold">
+            <Button 
+              onClick={handleGetStarted}
+              className="w-full md:w-auto bg-therapy-landingYellow hover:bg-therapy-landingYellow/90 text-gray-900 px-8 py-6 text-lg font-semibold"
+            >
               Comenzar
               <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
