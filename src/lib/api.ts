@@ -449,7 +449,7 @@ export const getProgressStatusMessage = (estado: EstadoBorradorSesion, progreso:
     case 'procesando':
       return 'Iniciando procesamiento...';
     case 'subiendo_video':
-      return 'Subiendo video a Google Drive...';
+              return 'Subiendo video...';
     case 'transcribiendo':
       return 'Generando transcripción...';
     case 'guardando':

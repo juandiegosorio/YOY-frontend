@@ -20,7 +20,7 @@ const steps = [
   {
     number: "04",
     title: "Almacenamiento Seguro",
-    description: "Todos los datos de la sesión se almacenan de forma segura en tu Google Drive con controles de acceso adecuados."
+    description: "Todos los datos de la sesión se almacenan con controles de acceso adecuados."
   },
   {
     number: "05",
@@ -33,7 +33,7 @@ const benefits = [
   "Experiencia mejorada del paciente con acceso transparente a las sesiones",
   "Ahorro de tiempo a través de transcripción y análisis automáticos",
   "Mejores insights terapéuticos con detección de emociones",
-  "Almacenamiento seguro de datos integrado con Google Drive",
+  "Almacenamiento seguro de datos",
   "Flujo de trabajo optimizado para gestión de pacientes",
   "Mejor continuidad de la atención entre sesiones"
 ];

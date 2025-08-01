@@ -33,7 +33,7 @@ export default function Navigation() {
               <Link to="/" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Inicio</Link>
               <Link to="/features" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Características</Link>
               <Link to="/about" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Nosotros</Link>
-              <Link to="/contact" className="text-white hover:text-therapy-magenta px-3 py-2 rounded-md text-sm font-medium transition-colors">Contacto</Link>
+              
 
               {user ? (
                 <>
@@ -97,7 +97,7 @@ export default function Navigation() {
             <Link to="/" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Inicio</Link>
             <Link to="/features" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Características</Link>
             <Link to="/about" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Nosotros</Link>
-            <Link to="/contact" className="block px-3 py-2 rounded-md text-base font-medium text-white hover:text-therapy-magenta hover:bg-white/25 transition-colors">Contacto</Link>
+            
 
             {user ? (
               <>

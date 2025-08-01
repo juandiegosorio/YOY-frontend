@@ -133,7 +133,7 @@ export class ResumableVideoUploadService {
       };
 
       onStateChange?.(completedState);
-      toast.success('Video subido correctamente a Google Drive');
+      toast.success('Video subido correctamente');
 
       return completedState;
 
@@ -179,7 +179,7 @@ export class ResumableVideoUploadService {
     onStateChange?: (state: VideoUploadState) => void
   ): Promise<VideoUploadState> {
     // TODO: Implement resume logic using the upload_url from videoInfo
-    // This would involve checking the current upload status with Google Drive
+    // This would involve checking the current upload status
     // and continuing from the last uploaded byte
     
     // Resume upload not yet implemented
@@ -257,7 +257,7 @@ export class ResumableVideoUploadService {
   }
 
   /**
-   * Sanitize folder/file names for Google Drive
+   * Sanitize folder/file names
    */
   private static sanitizeFolderName(name: string): string {
     return name
