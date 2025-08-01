@@ -1110,7 +1110,11 @@ const BancoEjercicios = () => {
 
         <TabsContent value="ejercicios" className="mt-4">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setIsAddExerciseOpen(true)}>
+            <Button onClick={() => {
+              setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: [], archivo_ids: [] });
+              setSelectedPatients([]);
+              setIsAddExerciseOpen(true);
+            }}>
               <Plus className="mr-2 h-4 w-4" />
               Nuevo Ejercicio
                             </Button>
@@ -1131,7 +1135,12 @@ const BancoEjercicios = () => {
 
         <TabsContent value="modulos" className="mt-4">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setIsAddModuleOpen(true)}>
+            <Button onClick={() => {
+              setNewModule({ titulo: "", descripcion: "" });
+              setSelectedExercises([]);
+              setSelectedPatients([]);
+              setIsAddModuleOpen(true);
+            }}>
                 <Plus className="mr-2 h-4 w-4" />
                 Nuevo Módulo
               </Button>
