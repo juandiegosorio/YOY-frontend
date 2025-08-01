@@ -301,12 +301,12 @@ const TiposSesiones: React.FC = () => {
                   </div>
                 </div>
                 
-                <div className="flex space-x-2 mt-4">
+                <div className="flex flex-col sm:flex-row gap-2 mt-4">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => openViewModal(tipoSesion)}
-                    className="flex-1"
+                    className="flex-1 flex-shrink-0"
                   >
                     <Eye className="w-4 h-4 mr-1" />
                     Ver
@@ -315,7 +315,7 @@ const TiposSesiones: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => openEditModal(tipoSesion)}
-                    className="flex-1"
+                    className="flex-1 flex-shrink-0"
                   >
                     <Edit className="w-4 h-4 mr-1" />
                     Editar
@@ -324,7 +324,7 @@ const TiposSesiones: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => handleDeleteTipoSesion(tipoSesion)}
-                    className="flex-1"
+                    className="flex-1 flex-shrink-0"
                   >
                     <Trash2 className="w-4 h-4 mr-1" />
                     Eliminar
