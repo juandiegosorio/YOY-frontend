@@ -1110,7 +1110,11 @@ const BancoEjercicios = () => {
 
         <TabsContent value="ejercicios" className="mt-4">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setIsAddExerciseOpen(true)}>
+            <Button onClick={() => {
+              setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: [], archivo_ids: [] });
+              setSelectedPatients([]);
+              setIsAddExerciseOpen(true);
+            }}>
               <Plus className="mr-2 h-4 w-4" />
               Nuevo Ejercicio
                             </Button>
@@ -1131,7 +1135,12 @@ const BancoEjercicios = () => {
 
         <TabsContent value="modulos" className="mt-4">
           <div className="flex justify-end mb-4">
-            <Button onClick={() => setIsAddModuleOpen(true)}>
+            <Button onClick={() => {
+              setNewModule({ titulo: "", descripcion: "" });
+              setSelectedExercises([]);
+              setSelectedPatients([]);
+              setIsAddModuleOpen(true);
+            }}>
                 <Plus className="mr-2 h-4 w-4" />
                 Nuevo Módulo
               </Button>
@@ -1153,14 +1162,14 @@ const BancoEjercicios = () => {
 
       {/* Exercise Detail Dialog */}
       <Dialog open={isExerciseDetailOpen} onOpenChange={setIsExerciseDetailOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>{selectedExercise?.titulo}</DialogTitle>
+            <DialogTitle className="break-words">{selectedExercise?.titulo}</DialogTitle>
             <DialogDescription>
               Detalles del ejercicio
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 overflow-hidden">
             {selectedExercise?.categoria && (
               <div>
                 <Badge variant="outline">
@@ -1171,21 +1180,21 @@ const BancoEjercicios = () => {
             {selectedExercise?.descripcion && (
             <div>
                 <h3 className="text-sm font-semibold mb-2">Descripción</h3>
-                <p className="text-sm text-gray-600">{selectedExercise.descripcion}</p>
+                <p className="text-sm text-gray-600 break-words">{selectedExercise.descripcion}</p>
               </div>
             )}
             {selectedExercise?.archivo_url && selectedExercise.archivo_url.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-semibold">Archivos adjuntos</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                  <h3 className="text-sm font-semibold break-words">Archivos adjuntos</h3>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => handleDownloadAllFiles(selectedExercise!)}
-                    className="flex items-center space-x-2"
+                    className="flex items-center space-x-2 flex-shrink-0"
                   >
                     <DownloadCloud className="h-4 w-4" />
-                    <span>Descargar todos</span>
+                    <span className="hidden xs:inline">Descargar todos</span>
                   </Button>
                 </div>
                 <div className="space-y-2">
@@ -1193,11 +1202,11 @@ const BancoEjercicios = () => {
                     // Extract filename from URL path
                     const fileName = url.split('/').pop() || `archivo_${index + 1}`;
                     return (
-                      <div key={index} className="flex items-center justify-between p-3 border rounded-lg bg-gray-50">
-                        <div className="flex items-center space-x-3">
-                          <FileText className="h-5 w-5 text-gray-600" />
-                          <div>
-                            <p className="text-sm font-medium">{fileName}</p>
+                      <div key={index} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 border rounded-lg bg-gray-50 gap-2">
+                        <div className="flex items-center space-x-3 min-w-0 flex-1">
+                          <FileText className="h-5 w-5 text-gray-600 flex-shrink-0" />
+                          <div className="min-w-0 flex-1 overflow-hidden">
+                            <p className="text-sm font-medium truncate">{fileName}</p>
                             <p className="text-xs text-gray-500">Archivo {index + 1}</p>
                           </div>
                         </div>
@@ -1205,10 +1214,10 @@ const BancoEjercicios = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDownloadFile(url, fileName)}
-                          className="flex items-center space-x-2"
+                          className="flex items-center space-x-2 flex-shrink-0"
                         >
                           <Download className="h-4 w-4" />
-                          <span>Descargar</span>
+                          <span className="hidden sm:inline">Descargar</span>
                         </Button>
                       </div>
                     );
@@ -1217,16 +1226,16 @@ const BancoEjercicios = () => {
               </div>
             )}
             <div>
-              <h3 className="text-sm font-semibold mb-2">Pacientes asignados</h3>
+              <h3 className="text-sm font-semibold mb-2 break-words">Pacientes asignados</h3>
               <div className="space-y-2">
                 {exercisePatientAssignments
                   .filter(assignment => assignment.ejercicio_id === selectedExercise?.id)
                   .map(assignment => {
                     const patient = patients.find(p => p.id === assignment.paciente_id);
                     return patient ? (
-                      <div key={assignment.paciente_id} className="flex items-center justify-between p-2 border rounded">
-                        <div>
-                          <span className="text-sm font-medium">{patient.nombre} {patient.apellido}</span>
+                      <div key={assignment.paciente_id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-2 border rounded gap-2">
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <span className="text-sm font-medium truncate block">{patient.nombre} {patient.apellido}</span>
                           <p className="text-xs text-gray-500">
                             Asignado: {new Date(assignment.asignado_en).toLocaleDateString()}
                           </p>
@@ -1255,6 +1264,7 @@ const BancoEjercicios = () => {
                               });
                             }
                           }}
+                          className="flex-shrink-0"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -1267,19 +1277,20 @@ const BancoEjercicios = () => {
               </div>
             </div>
             <div>
-              <h3 className="text-sm font-semibold mb-2">Módulos asignados</h3>
+              <h3 className="text-sm font-semibold mb-2 break-words">Módulos asignados</h3>
               <div className="space-y-2">
                 {moduleExercises
                   .filter(me => me.ejercicio_id === selectedExercise?.id)
                   .map(me => {
                     const module = modules.find(m => m.id === me.modulo_id);
                     return module ? (
-                      <div key={me.modulo_id} className="flex items-center justify-between p-2 border rounded">
-                        <span className="text-sm">{module.titulo}</span>
+                      <div key={me.modulo_id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-2 border rounded gap-2">
+                        <span className="text-sm min-w-0 flex-1 overflow-hidden truncate">{module.titulo}</span>
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => handleRemoveExerciseFromModule(me.modulo_id, me.ejercicio_id)}
+                          className="flex-shrink-0"
                         >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -1297,16 +1308,16 @@ const BancoEjercicios = () => {
 
       {/* Module Detail Dialog */}
       <Dialog open={isModuleDetailOpen} onOpenChange={setIsModuleDetailOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>{selectedModule?.titulo}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">{selectedModule?.titulo}</DialogTitle>
+            <DialogDescription className="break-words">
               {selectedModule?.descripcion}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 overflow-hidden">
             <div>
-              <h3 className="text-sm font-semibold mb-2">Pacientes asignados</h3>
+              <h3 className="text-sm font-semibold mb-2 break-words">Pacientes asignados</h3>
               <div className="space-y-2">
                 {modulePatientAssignments
                   .filter(assignment => assignment.modulo_id === selectedModule?.id)
@@ -1357,7 +1368,7 @@ const BancoEjercicios = () => {
             </div>
             <div>
               <div className="flex justify-between items-center mb-2">
-                <h3 className="text-sm font-semibold">Ejercicios asignados</h3>
+                <h3 className="text-sm font-semibold break-words">Ejercicios asignados</h3>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1403,17 +1414,17 @@ const BancoEjercicios = () => {
 
       {/* Add Exercise Dialog */}
       <Dialog open={isAddExerciseOpen} onOpenChange={setIsAddExerciseOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Nuevo Ejercicio</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Nuevo Ejercicio</DialogTitle>
+            <DialogDescription className="break-words">
               Completa la información para crear un nuevo ejercicio.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleAddExercise(); }}>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 overflow-hidden">
                 <div className="space-y-2">
-                <Label htmlFor="titulo">Título *</Label>
+                <Label htmlFor="titulo" className="break-words">Título *</Label>
                   <Input
                   id="titulo"
                   value={newExercise.titulo}
@@ -1422,7 +1433,7 @@ const BancoEjercicios = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="descripcion">Descripción</Label>
+                <Label htmlFor="descripcion" className="break-words">Descripción</Label>
                   <Textarea
                     id="descripcion"
                   value={newExercise.descripcion}
@@ -1430,7 +1441,7 @@ const BancoEjercicios = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="categoria">Categoría</Label>
+                <Label htmlFor="categoria" className="break-words">Categoría</Label>
                 <Select
                   value={newExercise.categoria}
                   onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
@@ -1448,7 +1459,7 @@ const BancoEjercicios = () => {
                 </Select>
                 </div>
                               <div className="space-y-2">
-                <Label htmlFor="archivo_url">Archivos del Ejercicio</Label>
+                <Label htmlFor="archivo_url" className="break-words">Archivos del Ejercicio</Label>
                 <ExerciseFileUpload
                   onUploadComplete={handleFileUploadComplete}
                   disabled={false}
@@ -1458,16 +1469,16 @@ const BancoEjercicios = () => {
                   <div className="mt-2 space-y-2">
                     {newExercise.archivo_url.map((url, index) => (
                       <div key={index} className="p-3 border rounded-md bg-gray-50">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <FileText className="h-4 w-4 text-blue-600" />
-                            <span className="text-sm font-medium">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="flex items-center space-x-2 min-w-0 flex-1">
+                            <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                            <span className="text-sm font-medium truncate">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
                           </div>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleFileDelete(newExercise.archivo_ids[index])}
-                            className="text-red-600 hover:text-red-800"
+                            className="text-red-600 hover:text-red-800 flex-shrink-0"
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -1478,7 +1489,7 @@ const BancoEjercicios = () => {
                 )}
               </div>
                 <div className="space-y-2">
-                  <Label>Asignar a Pacientes</Label>
+                  <Label className="break-words">Asignar a Pacientes</Label>
                   <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                     {loadingPatients ? (
                       <p className="text-sm text-gray-500">Cargando pacientes...</p>
@@ -1501,9 +1512,9 @@ const BancoEjercicios = () => {
                             />
                             <label
                               htmlFor={`patient-${patient.id}`}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                             >
-                              {patient.nombre} {patient.apellido}
+                              <span className="break-words">{patient.nombre} {patient.apellido}</span>
                               {patient.edad && (
                                 <span className="ml-2 text-xs text-gray-500">
                                   ({patient.edad} años)
@@ -1521,10 +1532,10 @@ const BancoEjercicios = () => {
               <Button type="button" variant="outline" onClick={() => {
                 setIsAddExerciseOpen(false);
                 setSelectedPatients([]);
-              }}>
+              }} className="flex-shrink-0">
                   Cancelar
                 </Button>
-              <Button type="submit">Guardar</Button>
+              <Button type="submit" className="flex-shrink-0">Guardar</Button>
               </DialogFooter>
           </form>
         </DialogContent>
@@ -1532,17 +1543,17 @@ const BancoEjercicios = () => {
 
       {/* Edit Exercise Dialog */}
       <Dialog open={isEditExerciseOpen} onOpenChange={setIsEditExerciseOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Editar Ejercicio</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Editar Ejercicio</DialogTitle>
+            <DialogDescription className="break-words">
               Modifica la información del ejercicio.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleEditExercise(); }}>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 overflow-hidden">
               <div className="space-y-2">
-                <Label htmlFor="edit-titulo">Título *</Label>
+                <Label htmlFor="edit-titulo" className="break-words">Título *</Label>
                 <Input
                   id="edit-titulo"
                   value={newExercise.titulo}
@@ -1551,7 +1562,7 @@ const BancoEjercicios = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-descripcion">Descripción</Label>
+                <Label htmlFor="edit-descripcion" className="break-words">Descripción</Label>
                 <Textarea
                   id="edit-descripcion"
                   value={newExercise.descripcion}
@@ -1559,7 +1570,7 @@ const BancoEjercicios = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-categoria">Categoría</Label>
+                <Label htmlFor="edit-categoria" className="break-words">Categoría</Label>
                 <Select
                   value={newExercise.categoria}
                   onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
@@ -1577,7 +1588,7 @@ const BancoEjercicios = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-archivo_url">Archivos del Ejercicio</Label>
+                <Label htmlFor="edit-archivo_url" className="break-words">Archivos del Ejercicio</Label>
                 <ExerciseFileUpload
                   onUploadComplete={handleFileUploadComplete}
                   disabled={false}
@@ -1587,16 +1598,16 @@ const BancoEjercicios = () => {
                   <div className="mt-2 space-y-2">
                     {newExercise.archivo_url.map((url, index) => (
                       <div key={index} className="p-3 border rounded-md bg-gray-50">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <FileText className="h-4 w-4 text-blue-600" />
-                            <span className="text-sm font-medium">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="flex items-center space-x-2 min-w-0 flex-1">
+                            <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                            <span className="text-sm font-medium truncate">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
                           </div>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleFileDelete(newExercise.archivo_ids[index])}
-                            className="text-red-600 hover:text-red-800"
+                            className="text-red-600 hover:text-red-800 flex-shrink-0"
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -1607,7 +1618,7 @@ const BancoEjercicios = () => {
                 )}
               </div>
               <div className="space-y-2">
-                <Label>Pacientes Asignados</Label>
+                <Label className="break-words">Pacientes Asignados</Label>
                 <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                   {loadingPatients ? (
                     <p className="text-sm text-gray-500">Cargando pacientes...</p>
@@ -1630,7 +1641,7 @@ const BancoEjercicios = () => {
                           />
                           <label
                             htmlFor={`edit-patient-${patient.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                           >
                             {patient.nombre} {patient.apellido}
                             {patient.edad && (
@@ -1650,10 +1661,10 @@ const BancoEjercicios = () => {
               <Button type="button" variant="outline" onClick={() => {
                 setIsEditExerciseOpen(false);
                 setSelectedPatients([]);
-              }}>
+              }} className="flex-shrink-0">
               Cancelar
             </Button>
-              <Button type="submit">Guardar cambios</Button>
+              <Button type="submit" className="flex-shrink-0">Guardar cambios</Button>
           </DialogFooter>
           </form>
         </DialogContent>
@@ -1681,17 +1692,17 @@ const BancoEjercicios = () => {
 
       {/* Add Module Dialog */}
       <Dialog open={isAddModuleOpen} onOpenChange={setIsAddModuleOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Nuevo Módulo</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Nuevo Módulo</DialogTitle>
+            <DialogDescription className="break-words">
               Completa la información para crear un nuevo módulo.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleAddModule(); }}>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 overflow-hidden">
                   <div className="space-y-2">
-                <Label htmlFor="modulo-titulo">Título *</Label>
+                <Label htmlFor="modulo-titulo" className="break-words">Título *</Label>
                     <Input
                   id="modulo-titulo"
                   value={newModule.titulo}
@@ -1700,7 +1711,7 @@ const BancoEjercicios = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                <Label htmlFor="modulo-descripcion">Descripción</Label>
+                <Label htmlFor="modulo-descripcion" className="break-words">Descripción</Label>
                     <Textarea
                   id="modulo-descripcion"
                   value={newModule.descripcion}
@@ -1708,7 +1719,7 @@ const BancoEjercicios = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                <Label>Ejercicios</Label>
+                <Label className="break-words">Ejercicios</Label>
                 <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                   {exercises.length === 0 ? (
                     <p className="text-sm text-gray-500">No hay ejercicios disponibles.</p>
@@ -1729,7 +1740,7 @@ const BancoEjercicios = () => {
                               />
                           <label
                             htmlFor={`exercise-${exercise.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                           >
                             {exercise.titulo}
                             {exercise.categoria && (
@@ -1745,7 +1756,7 @@ const BancoEjercicios = () => {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Asignar a Pacientes</Label>
+                    <Label className="break-words">Asignar a Pacientes</Label>
                     <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                       {loadingPatients ? (
                         <p className="text-sm text-gray-500">Cargando pacientes...</p>
@@ -1768,7 +1779,7 @@ const BancoEjercicios = () => {
                               />
                               <label
                                 htmlFor={`module-patient-${patient.id}`}
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                               >
                                 {patient.nombre} {patient.apellido}
                                 {patient.edad && (
@@ -1789,10 +1800,10 @@ const BancoEjercicios = () => {
                 setIsAddModuleOpen(false);
                 setSelectedExercises([]);
                 setSelectedPatients([]);
-              }}>
+              }} className="flex-shrink-0">
                     Cancelar
                   </Button>
-              <Button type="submit">Guardar</Button>
+              <Button type="submit" className="flex-shrink-0">Guardar</Button>
                 </DialogFooter>
               </form>
         </DialogContent>
@@ -1800,17 +1811,17 @@ const BancoEjercicios = () => {
 
       {/* Edit Module Dialog */}
       <Dialog open={isEditModuleOpen} onOpenChange={setIsEditModuleOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Editar Módulo</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Editar Módulo</DialogTitle>
+            <DialogDescription className="break-words">
               Modifica la información del módulo y gestiona sus ejercicios y pacientes asignados.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); handleEditModule(); }}>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 overflow-hidden">
               <div className="space-y-2">
-                <Label htmlFor="edit-modulo-titulo">Título *</Label>
+                <Label htmlFor="edit-modulo-titulo" className="break-words">Título *</Label>
                 <Input
                   id="edit-modulo-titulo"
                   value={newModule.titulo}
@@ -1819,7 +1830,7 @@ const BancoEjercicios = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-modulo-descripcion">Descripción</Label>
+                <Label htmlFor="edit-modulo-descripcion" className="break-words">Descripción</Label>
                 <Textarea
                   id="edit-modulo-descripcion"
                   value={newModule.descripcion}
@@ -1827,7 +1838,7 @@ const BancoEjercicios = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Ejercicios del módulo</Label>
+                <Label className="break-words">Ejercicios del módulo</Label>
                 <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                   {exercises.length === 0 ? (
                     <p className="text-sm text-gray-500">No hay ejercicios disponibles.</p>
@@ -1848,7 +1859,7 @@ const BancoEjercicios = () => {
                           />
                           <label
                             htmlFor={`edit-exercise-${exercise.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                           >
                             {exercise.titulo}
                             {exercise.categoria && (
@@ -1864,7 +1875,7 @@ const BancoEjercicios = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Pacientes Asignados</Label>
+                <Label className="break-words">Pacientes Asignados</Label>
                 <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto">
                   {loadingPatients ? (
                     <p className="text-sm text-gray-500">Cargando pacientes...</p>
@@ -1887,7 +1898,7 @@ const BancoEjercicios = () => {
                           />
                           <label
                             htmlFor={`edit-module-patient-${patient.id}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                           >
                             {patient.nombre} {patient.apellido}
                             {patient.edad && (
@@ -1909,10 +1920,10 @@ const BancoEjercicios = () => {
                 setSelectedPatients([]);
                 setSelectedExercises([]);
                 setSelectedModule(null);
-              }}>
+              }} className="flex-shrink-0">
                 Cancelar
               </Button>
-              <Button type="submit">Guardar cambios</Button>
+              <Button type="submit" className="flex-shrink-0">Guardar cambios</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1920,18 +1931,18 @@ const BancoEjercicios = () => {
 
       {/* Delete Module Dialog */}
       <Dialog open={isDeleteModuleDialogOpen} onOpenChange={setIsDeleteModuleDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[500px] mx-auto">
           <DialogHeader>
-            <DialogTitle>Confirmar eliminación</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Confirmar eliminación</DialogTitle>
+            <DialogDescription className="break-words">
               ¿Estás seguro de que deseas eliminar este módulo? Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDeleteModuleDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setIsDeleteModuleDialogOpen(false)} className="flex-shrink-0">
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={handleDeleteModule}>
+            <Button variant="destructive" onClick={handleDeleteModule} className="flex-shrink-0">
               Eliminar
             </Button>
           </DialogFooter>

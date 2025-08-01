@@ -338,19 +338,19 @@ const TiposSesiones: React.FC = () => {
 
       {/* Create Modal */}
       <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[800px] max-h-[90vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Crear Nuevo Tipo de Sesión</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Crear Nuevo Tipo de Sesión</DialogTitle>
+            <DialogDescription className="break-words">
               Define los campos y configuración para este tipo de sesión
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-6">
+          <div className="space-y-6 overflow-hidden">
             {/* Basic Info */}
             <div className="space-y-4">
               <div>
-                <Label htmlFor="nombre">Nombre del Tipo de Sesión</Label>
+                <Label htmlFor="nombre" className="break-words">Nombre del Tipo de Sesión</Label>
                 <Input
                   id="nombre"
                   value={formData.nombre}
@@ -360,7 +360,7 @@ const TiposSesiones: React.FC = () => {
               </div>
               
               <div>
-                <Label htmlFor="descripcion">Descripción</Label>
+                <Label htmlFor="descripcion" className="break-words">Descripción</Label>
                 <Textarea
                   id="descripcion"
                   value={formData.descripcion}
@@ -494,10 +494,10 @@ const TiposSesiones: React.FC = () => {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)} className="flex-shrink-0">
               Cancelar
             </Button>
-            <Button onClick={handleCreateTipoSesion}>
+            <Button onClick={handleCreateTipoSesion} className="flex-shrink-0">
               Crear Tipo de Sesión
             </Button>
           </DialogFooter>
@@ -506,19 +506,19 @@ const TiposSesiones: React.FC = () => {
 
       {/* Edit Modal */}
       <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[800px] max-h-[90vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>Editar Tipo de Sesión</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">Editar Tipo de Sesión</DialogTitle>
+            <DialogDescription className="break-words">
               Modifica los campos y configuración de este tipo de sesión
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-6">
+          <div className="space-y-6 overflow-hidden">
             {/* Basic Info */}
             <div className="space-y-4">
               <div>
-                <Label htmlFor="edit-nombre">Nombre del Tipo de Sesión</Label>
+                <Label htmlFor="edit-nombre" className="break-words">Nombre del Tipo de Sesión</Label>
                 <Input
                   id="edit-nombre"
                   value={formData.nombre}
@@ -528,7 +528,7 @@ const TiposSesiones: React.FC = () => {
               </div>
               
               <div>
-                <Label htmlFor="edit-descripcion">Descripción</Label>
+                <Label htmlFor="edit-descripcion" className="break-words">Descripción</Label>
                 <Textarea
                   id="edit-descripcion"
                   value={formData.descripcion}
@@ -662,10 +662,10 @@ const TiposSesiones: React.FC = () => {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+            <Button variant="outline" onClick={() => setIsEditModalOpen(false)} className="flex-shrink-0">
               Cancelar
             </Button>
-            <Button onClick={handleEditTipoSesion}>
+            <Button onClick={handleEditTipoSesion} className="flex-shrink-0">
               Guardar Cambios
             </Button>
           </DialogFooter>
@@ -674,10 +674,10 @@ const TiposSesiones: React.FC = () => {
 
       {/* View Modal */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
           <DialogHeader>
-            <DialogTitle>{selectedTipoSesion?.nombre}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="break-words">{selectedTipoSesion?.nombre}</DialogTitle>
+            <DialogDescription className="break-words">
               Detalles del tipo de sesión
             </DialogDescription>
           </DialogHeader>
@@ -735,7 +735,7 @@ const TiposSesiones: React.FC = () => {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
+            <Button variant="outline" onClick={() => setIsViewModalOpen(false)} className="flex-shrink-0">
               Cerrar
             </Button>
           </DialogFooter>
