@@ -1415,7 +1415,7 @@ const BancoEjercicios = () => {
           <form onSubmit={(e) => { e.preventDefault(); handleAddExercise(); }}>
             <div className="space-y-4 py-4 overflow-hidden">
                 <div className="space-y-2">
-                <Label htmlFor="titulo">Título *</Label>
+                <Label htmlFor="titulo" className="break-words">Título *</Label>
                   <Input
                   id="titulo"
                   value={newExercise.titulo}
@@ -1424,7 +1424,7 @@ const BancoEjercicios = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="descripcion">Descripción</Label>
+                <Label htmlFor="descripcion" className="break-words">Descripción</Label>
                   <Textarea
                     id="descripcion"
                   value={newExercise.descripcion}
@@ -1432,7 +1432,7 @@ const BancoEjercicios = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                <Label htmlFor="categoria">Categoría</Label>
+                <Label htmlFor="categoria" className="break-words">Categoría</Label>
                 <Select
                   value={newExercise.categoria}
                   onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
@@ -1450,7 +1450,7 @@ const BancoEjercicios = () => {
                 </Select>
                 </div>
                               <div className="space-y-2">
-                <Label htmlFor="archivo_url">Archivos del Ejercicio</Label>
+                <Label htmlFor="archivo_url" className="break-words">Archivos del Ejercicio</Label>
                 <ExerciseFileUpload
                   onUploadComplete={handleFileUploadComplete}
                   disabled={false}
@@ -1460,16 +1460,16 @@ const BancoEjercicios = () => {
                   <div className="mt-2 space-y-2">
                     {newExercise.archivo_url.map((url, index) => (
                       <div key={index} className="p-3 border rounded-md bg-gray-50">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <FileText className="h-4 w-4 text-blue-600" />
-                            <span className="text-sm font-medium">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="flex items-center space-x-2 min-w-0 flex-1">
+                            <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                            <span className="text-sm font-medium truncate">{newExercise.archivo_url[index]?.split('/').pop() || `archivo_${index + 1}`}</span>
                           </div>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleFileDelete(newExercise.archivo_ids[index])}
-                            className="text-red-600 hover:text-red-800"
+                            className="text-red-600 hover:text-red-800 flex-shrink-0"
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -1505,7 +1505,7 @@ const BancoEjercicios = () => {
                               htmlFor={`patient-${patient.id}`}
                               className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 break-words"
                             >
-                              {patient.nombre} {patient.apellido}
+                              <span className="break-words">{patient.nombre} {patient.apellido}</span>
                               {patient.edad && (
                                 <span className="ml-2 text-xs text-gray-500">
                                   ({patient.edad} años)
