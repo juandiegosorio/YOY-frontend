@@ -683,22 +683,22 @@ const MisPacientes = () => {
       )}
 
       <Dialog open={isAddPatientOpen} onOpenChange={setIsAddPatientOpen}>
-         <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+         <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
            <DialogHeader>
-             <DialogTitle>Añadir nuevo paciente</DialogTitle>
-             <DialogDescription>
+             <DialogTitle className="break-words">Añadir nuevo paciente</DialogTitle>
+             <DialogDescription className="break-words">
                Completa la información para registrar un nuevo paciente. Se creará una cuenta de usuario con las credenciales proporcionadas. Campos marcados con * son obligatorios.
              </DialogDescription>
            </DialogHeader>
-           <form onSubmit={(e) => { e.preventDefault(); handleAddPatient(); }}>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                        <form onSubmit={(e) => { e.preventDefault(); handleAddPatient(); }}>
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 overflow-hidden">
                {/* Login Credentials Section */}
                <div className="space-y-1 md:col-span-2">
-                 <Label className="text-sm font-semibold text-blue-600">Credenciales de Acceso</Label>
-                 <p className="text-xs text-gray-500">Estos datos se usarán para que el paciente pueda iniciar sesión</p>
+                 <Label className="text-sm font-semibold text-blue-600 break-words">Credenciales de Acceso</Label>
+                 <p className="text-xs text-gray-500 break-words">Estos datos se usarán para que el paciente pueda iniciar sesión</p>
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="email">Email * (para login)</Label>
+                 <Label htmlFor="email" className="break-words">Email * (para login)</Label>
                  <Input
                    id="email"
                    type="email"
@@ -707,10 +707,10 @@ const MisPacientes = () => {
                    placeholder="email@ejemplo.com"
                    required
                  />
-                 <p className="text-xs text-gray-500">Este email será usado para el login del paciente</p>
+                 <p className="text-xs text-gray-500 break-words">Este email será usado para el login del paciente</p>
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="telefono">Teléfono *</Label>
+                 <Label htmlFor="telefono" className="break-words">Teléfono *</Label>
                  <Input
                    id="telefono"
                    type="tel"
@@ -723,10 +723,10 @@ const MisPacientes = () => {
                
                {/* Personal Information Section */}
                <div className="space-y-1 md:col-span-2">
-                 <Label className="text-sm font-semibold text-green-600">Información Personal</Label>
+                 <Label className="text-sm font-semibold text-green-600 break-words">Información Personal</Label>
                </div>
                <div className="space-y-1"> 
-                 <Label htmlFor="nombre">Nombre *</Label>
+                 <Label htmlFor="nombre" className="break-words">Nombre *</Label>
                  <Input
                    id="nombre"
                    value={newPatient.nombre}
@@ -736,7 +736,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="apellido">Apellido *</Label>
+                 <Label htmlFor="apellido" className="break-words">Apellido *</Label>
                  <Input
                    id="apellido"
                    value={newPatient.apellido}
@@ -746,7 +746,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="edad">Edad</Label>
+                 <Label htmlFor="edad" className="break-words">Edad</Label>
                  <Input
                    id="edad"
                    type="number"
@@ -773,7 +773,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="fecha_nacimiento">Fecha de Nacimiento</Label>
+                 <Label htmlFor="fecha_nacimiento" className="break-words">Fecha de Nacimiento</Label>
                  <Input
                    id="fecha_nacimiento"
                    type="date"
@@ -783,7 +783,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="estado_civil">Estado Civil</Label>
+                 <Label htmlFor="estado_civil" className="break-words">Estado Civil</Label>
                  <Input
                    id="estado_civil"
                    value={newPatient.estado_civil || ''}
@@ -792,7 +792,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="profesion_ocupacion">Profesión/Ocupación</Label>
+                 <Label htmlFor="profesion_ocupacion" className="break-words">Profesión/Ocupación</Label>
                  <Input
                    id="profesion_ocupacion"
                    value={newPatient.profesion_ocupacion || ''}
@@ -801,7 +801,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1">
-                 <Label htmlFor="nivel_escolaridad">Nivel Escolaridad</Label>
+                 <Label htmlFor="nivel_escolaridad" className="break-words">Nivel Escolaridad</Label>
                  <Input
                    id="nivel_escolaridad"
                    value={newPatient.nivel_escolaridad || ''}
@@ -810,7 +810,7 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-1 md:col-span-2">
-                 <Label htmlFor="propuesta_terapia">Propuesta Terapia</Label>
+                 <Label htmlFor="propuesta_terapia" className="break-words">Propuesta Terapia</Label>
                  <Textarea
                    id="propuesta_terapia"
                    value={newPatient.propuesta_terapia || ''}
@@ -820,14 +820,14 @@ const MisPacientes = () => {
                  />
                </div>
                <div className="space-y-2 md:col-span-2">
-                 <Label>Historial Previo (Opcional)</Label>
+                 <Label className="break-words">Historial Previo (Opcional)</Label>
                  <div className="flex items-center space-x-2">
                    <Checkbox 
                      id="ha_hecho_terapia" 
                      checked={!!newPatient.ha_hecho_terapia} 
                      onCheckedChange={(checked) => setNewPatient({...newPatient, ha_hecho_terapia: checked === 'indeterminate' ? null : checked})} 
                    />
-                   <Label htmlFor="ha_hecho_terapia">¿Ha hecho terapia antes?</Label>
+                   <Label htmlFor="ha_hecho_terapia" className="break-words">¿Ha hecho terapia antes?</Label>
                  </div>
                  <div className="flex items-center space-x-2">
                    <Checkbox 
@@ -835,7 +835,7 @@ const MisPacientes = () => {
                      checked={!!newPatient.ha_hecho_psicodelicos} 
                      onCheckedChange={(checked) => setNewPatient({...newPatient, ha_hecho_psicodelicos: checked === 'indeterminate' ? null : checked})} 
                    />
-                   <Label htmlFor="ha_hecho_psicodelicos">¿Ha usado psicodélicos antes?</Label>
+                   <Label htmlFor="ha_hecho_psicodelicos" className="break-words">¿Ha usado psicodélicos antes?</Label>
                  </div>
                  <div className="flex items-center space-x-2">
                    <Checkbox 
@@ -843,15 +843,15 @@ const MisPacientes = () => {
                      checked={!!newPatient.ha_hecho_constelaciones} 
                      onCheckedChange={(checked) => setNewPatient({...newPatient, ha_hecho_constelaciones: checked === 'indeterminate' ? null : checked})} 
                    />
-                   <Label htmlFor="ha_hecho_constelaciones">¿Ha hecho constelaciones antes?</Label>
+                   <Label htmlFor="ha_hecho_constelaciones" className="break-words">¿Ha hecho constelaciones antes?</Label>
                  </div>
                </div>
              </div>
              <DialogFooter>
-               <Button type="button" variant="outline" onClick={() => setIsAddPatientOpen(false)} disabled={isCreatingPatient}>
+               <Button type="button" variant="outline" onClick={() => setIsAddPatientOpen(false)} disabled={isCreatingPatient} className="flex-shrink-0">
                  Cancelar
                </Button>
-               <Button type="submit" disabled={isCreatingPatient}>
+               <Button type="submit" disabled={isCreatingPatient} className="flex-shrink-0">
                  {isCreatingPatient ? "Creando paciente..." : "Guardar paciente"}
                </Button>
              </DialogFooter>
@@ -860,7 +860,7 @@ const MisPacientes = () => {
        </Dialog>
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[500px] mx-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center space-x-2 text-red-600">
               <Trash2 className="w-5 h-5" />
@@ -887,10 +887,10 @@ const MisPacientes = () => {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="space-x-2">
-            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} className="flex-shrink-0">
               Cancelar
             </Button>
-            <Button variant="destructive" onClick={handleDeletePatient} className="bg-red-600 hover:bg-red-700">
+            <Button variant="destructive" onClick={handleDeletePatient} className="bg-red-600 hover:bg-red-700 flex-shrink-0">
               Sí, eliminar permanentemente
             </Button>
           </DialogFooter>
@@ -901,7 +901,7 @@ const MisPacientes = () => {
       <Dialog open={isCredentialsDialogOpen} onOpenChange={() => {
         // Prevent closing by clicking outside or pressing escape - user must click "Entendido"
       }}>
-        <DialogContent className="sm:max-w-[500px]" onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[500px] mx-auto" onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="flex items-center space-x-2">
               <CheckCircle className="w-6 h-6 text-green-600" />
@@ -978,7 +978,7 @@ const MisPacientes = () => {
                 // Refresh the patient list to show the newly created patient
                 await refreshPatientsList();
               }}
-              className="w-full"
+              className="w-full flex-shrink-0"
             >
               Entendido
             </Button>

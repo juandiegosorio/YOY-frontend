@@ -65,17 +65,17 @@ const InvitePatientModal = ({ open, onOpenChange, onInvitationSent }: InvitePati
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-[500px] mx-auto">
         <DialogHeader>
-          <DialogTitle>Invitar Paciente</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="break-words">Invitar Paciente</DialogTitle>
+          <DialogDescription className="break-words">
             Envía una invitación por email para que el paciente pueda registrarse en la plataforma.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="email" className="text-right">
+          <div className="grid gap-4 py-4 overflow-hidden">
+            <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-4">
+              <Label htmlFor="email" className="text-right sm:text-right text-left break-words">
                 Email
               </Label>
               <Input
@@ -83,7 +83,7 @@ const InvitePatientModal = ({ open, onOpenChange, onInvitationSent }: InvitePati
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="col-span-3"
+                className="col-span-1 sm:col-span-3"
                 placeholder="paciente@ejemplo.com"
                 required
               />
@@ -95,10 +95,11 @@ const InvitePatientModal = ({ open, onOpenChange, onInvitationSent }: InvitePati
               variant="outline" 
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
+              className="flex-shrink-0"
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isLoading}>
+            <Button type="submit" disabled={isLoading} className="flex-shrink-0">
               {isLoading ? "Enviando..." : "Enviar Invitación"}
             </Button>
           </DialogFooter>

@@ -3211,19 +3211,21 @@ const PatientDetail = () => {
           <>
             <Card>
             <CardHeader>
-              <CardTitle className="flex items-center justify-between">
+              <CardTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="flex items-center">
                   <FileText className="w-5 h-5 mr-2" />
-                  Todos los Ejercicios ({getFilteredExercises().length})
+                  <span className="break-words">Todos los Ejercicios ({getFilteredExercises().length})</span>
                 </div>
-                <div className="flex space-x-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Button
                     onClick={() => setIsCreateExerciseOpen(true)}
                     size="sm"
                     variant="outline"
+                    className="flex-shrink-0"
                   >
                     <Plus className="w-4 h-4 mr-2" />
-                    Crear Ejercicio
+                    <span className="hidden xs:inline">Crear Ejercicio</span>
+                    <span className="xs:hidden">Crear</span>
                   </Button>
                   <Button
                     onClick={() => {
@@ -3231,40 +3233,47 @@ const PatientDetail = () => {
                       setIsAssignExerciseOpen(true);
                     }}
                     size="sm"
+                    className="flex-shrink-0"
                   >
                     <Plus className="w-4 h-4 mr-2" />
-                    Asignar Ejercicio
+                    <span className="hidden xs:inline">Asignar Ejercicio</span>
+                    <span className="xs:hidden">Asignar</span>
                   </Button>
                 </div>
               </CardTitle>
               
               {/* Filter Buttons */}
-              <div className="flex items-center space-x-2 pt-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-4">
                 <div className="flex items-center space-x-1">
                   <Filter className="w-4 h-4" />
                   <span className="text-sm">Filtrar:</span>
                 </div>
-                <Button
-                  variant={exerciseFilter === 'all' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setExerciseFilter('all')}
-                >
-                  Todos ({unifiedExercises?.length || 0})
-                </Button>
-                <Button
-                  variant={exerciseFilter === 'individual' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setExerciseFilter('individual')}
-                >
-                  Individual ({unifiedExercises?.filter(ex => ex.source === 'individual').length || 0})
-                </Button>
-                <Button
-                  variant={exerciseFilter === 'modules' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setExerciseFilter('modules')}
-                >
-                  Módulos ({unifiedExercises?.filter(ex => ex.source === 'module').length || 0})
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={exerciseFilter === 'all' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setExerciseFilter('all')}
+                    className="flex-shrink-0"
+                  >
+                    Todos ({unifiedExercises?.length || 0})
+                  </Button>
+                  <Button
+                    variant={exerciseFilter === 'individual' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setExerciseFilter('individual')}
+                    className="flex-shrink-0"
+                  >
+                    Individual ({unifiedExercises?.filter(ex => ex.source === 'individual').length || 0})
+                  </Button>
+                  <Button
+                    variant={exerciseFilter === 'modules' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setExerciseFilter('modules')}
+                    className="flex-shrink-0"
+                  >
+                    Módulos ({unifiedExercises?.filter(ex => ex.source === 'module').length || 0})
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -3285,9 +3294,9 @@ const PatientDetail = () => {
                       key={`${exercise.source}-${exercise.id}`} 
                       className="p-4 border rounded-lg hover:bg-gray-50 transition-colors"
                     >
-                      <div className="flex items-start justify-between mb-2">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-2">
                         <div 
-                          className="flex-1 cursor-pointer"
+                          className="flex-1 cursor-pointer min-w-0"
                           onClick={() => {
                             // Convert UnifiedExercise to Exercise for the detail modal
                             const exerciseDetail: Exercise = {
@@ -3304,30 +3313,32 @@ const PatientDetail = () => {
                             setIsExerciseDetailOpen(true);
                           }}
                         >
-                          <div className="flex items-center space-x-3 mb-2">
-                            <h4 className="font-medium">{exercise.titulo}</h4>
-                            <Badge 
-                              variant="outline" 
-                              className={
-                                exercise.source === 'individual' 
-                                  ? "bg-blue-50 text-blue-700" 
-                                  : "bg-green-50 text-green-700"
-                              }
-                            >
-                              {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
-                            </Badge>
-                            {exercise.completado && (
-                              <Badge variant="default" className="bg-green-100 text-green-800">
-                                ✓ Completado
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
+                            <h4 className="font-medium break-words">{exercise.titulo}</h4>
+                            <div className="flex flex-wrap gap-2">
+                              <Badge 
+                                variant="outline" 
+                                className={
+                                  exercise.source === 'individual' 
+                                    ? "bg-blue-50 text-blue-700" 
+                                    : "bg-green-50 text-green-700"
+                                }
+                              >
+                                {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
                               </Badge>
-                            )}
+                              {exercise.completado && (
+                                <Badge variant="default" className="bg-green-100 text-green-800">
+                                  ✓ Completado
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                           
                           {exercise.descripcion && (
-                            <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
+                            <p className="text-sm text-gray-600 mb-2 break-words">{exercise.descripcion}</p>
                           )}
                           
-                          <div className="flex items-center space-x-4 text-xs text-gray-500">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-gray-500">
                             <span>
                               Asignado: {new Date(exercise.asignado_en).toLocaleDateString()}
                             </span>
@@ -3345,12 +3356,12 @@ const PatientDetail = () => {
                           
                           {exercise.notas_paciente && (
                             <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
-                              <span className="font-medium">Notas del paciente:</span> {exercise.notas_paciente}
+                              <span className="font-medium">Notas del paciente:</span> <span className="break-words">{exercise.notas_paciente}</span>
                             </div>
                           )}
                         </div>
                         
-                        <div className="flex items-center space-x-2">
+                        <div className="flex items-center gap-2 flex-shrink-0">
                           {exercise.completado ? (
                             <CheckCircle className="w-5 h-5 text-green-600" />
                           ) : (
@@ -3380,6 +3391,7 @@ const PatientDetail = () => {
                               }
                             }}
                             title={exercise.source === 'individual' ? "Desasignar ejercicio" : "Desasignar módulo completo"}
+                            className="flex-shrink-0"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -3713,59 +3725,69 @@ const PatientDetail = () => {
             {/* Detailed Exercise List */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>Lista Detallada de Ejercicios</span>
-                  <div className="flex items-center space-x-2">
+                <CardTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <span className="break-words">Lista Detallada de Ejercicios</span>
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <div className="flex items-center space-x-1">
                       <Filter className="w-4 h-4" />
                       <span className="text-sm">Filtros:</span>
                     </div>
-                    <Button
-                      variant={progressFilter === 'all' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setProgressFilter('all')}
-                    >
-                      Todos ({unifiedExercises?.length || 0})
-                    </Button>
-                    <Button
-                      variant={progressFilter === 'completed' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setProgressFilter('completed')}
-                    >
-                      Completados ({unifiedExercises?.filter(ex => ex.completado).length || 0})
-                    </Button>
-                    <Button
-                      variant={progressFilter === 'pending' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setProgressFilter('pending')}
-                    >
-                      Pendientes ({unifiedExercises?.filter(ex => !ex.completado).length || 0})
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant={progressFilter === 'all' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setProgressFilter('all')}
+                        className="flex-shrink-0"
+                      >
+                        Todos ({unifiedExercises?.length || 0})
+                      </Button>
+                      <Button
+                        variant={progressFilter === 'completed' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setProgressFilter('completed')}
+                        className="flex-shrink-0"
+                      >
+                        Completados ({unifiedExercises?.filter(ex => ex.completado).length || 0})
+                      </Button>
+                      <Button
+                        variant={progressFilter === 'pending' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setProgressFilter('pending')}
+                        className="flex-shrink-0"
+                      >
+                        Pendientes ({unifiedExercises?.filter(ex => !ex.completado).length || 0})
+                      </Button>
+                    </div>
                   </div>
                 </CardTitle>
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <span className="text-sm text-gray-600">Por fuente:</span>
-                  <Button
-                    variant={progressSourceFilter === 'all' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setProgressSourceFilter('all')}
-                  >
-                    Todos
-                  </Button>
-                  <Button
-                    variant={progressSourceFilter === 'individual' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setProgressSourceFilter('individual')}
-                  >
-                    Individual
-                  </Button>
-                  <Button
-                    variant={progressSourceFilter === 'modules' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setProgressSourceFilter('modules')}
-                  >
-                    Módulos
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant={progressSourceFilter === 'all' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressSourceFilter('all')}
+                      className="flex-shrink-0"
+                    >
+                      Todos
+                    </Button>
+                    <Button
+                      variant={progressSourceFilter === 'individual' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressSourceFilter('individual')}
+                      className="flex-shrink-0"
+                    >
+                      Individual
+                    </Button>
+                    <Button
+                      variant={progressSourceFilter === 'modules' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setProgressSourceFilter('modules')}
+                      className="flex-shrink-0"
+                    >
+                      Módulos
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -3789,33 +3811,35 @@ const PatientDetail = () => {
                       })
                       .map((exercise) => (
                         <div key={`${exercise.source}-${exercise.id}`} className="border rounded-lg p-4">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center space-x-3 mb-2">
-                                <h3 className="font-medium">{exercise.titulo}</h3>
-                                <Badge 
-                                  variant="outline" 
-                                  className={
-                                    exercise.source === 'individual' 
-                                      ? "bg-blue-50 text-blue-700" 
-                                      : "bg-green-50 text-green-700"
-                                  }
-                                >
-                                  {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
-                                </Badge>
-                                <Badge 
-                                  variant={exercise.completado ? 'default' : 'secondary'}
-                                  className={exercise.completado ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}
-                                >
-                                  {exercise.completado ? 'Completado' : 'Pendiente'}
-                                </Badge>
+                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
+                                <h3 className="font-medium break-words">{exercise.titulo}</h3>
+                                <div className="flex flex-wrap gap-2">
+                                  <Badge 
+                                    variant="outline" 
+                                    className={
+                                      exercise.source === 'individual' 
+                                        ? "bg-blue-50 text-blue-700" 
+                                        : "bg-green-50 text-green-700"
+                                    }
+                                  >
+                                    {exercise.source === 'individual' ? '📝 Individual' : `📚 ${exercise.moduleName}`}
+                                  </Badge>
+                                  <Badge 
+                                    variant={exercise.completado ? 'default' : 'secondary'}
+                                    className={exercise.completado ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}
+                                  >
+                                    {exercise.completado ? 'Completado' : 'Pendiente'}
+                                  </Badge>
+                                </div>
                               </div>
                               
                               {exercise.descripcion && (
-                                <p className="text-sm text-gray-600 mb-2">{exercise.descripcion}</p>
+                                <p className="text-sm text-gray-600 mb-2 break-words">{exercise.descripcion}</p>
                               )}
                               
-                              <div className="flex items-center space-x-4 text-xs text-gray-500">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-gray-500">
                                 <span>
                                   Asignado: {new Date(exercise.asignado_en).toLocaleDateString()}
                                 </span>
@@ -3833,12 +3857,12 @@ const PatientDetail = () => {
                               
                               {exercise.notas_paciente && (
                                 <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
-                                  <span className="font-medium">Notas del paciente:</span> {exercise.notas_paciente}
+                                  <span className="font-medium">Notas del paciente:</span> <span className="break-words">{exercise.notas_paciente}</span>
                                 </div>
                               )}
                             </div>
                             
-                            <div className="ml-4 flex items-center">
+                            <div className="flex items-center flex-shrink-0">
                               {exercise.completado ? (
                                 <CheckCircle className="w-6 h-6 text-green-600" />
                               ) : (
@@ -4073,6 +4097,142 @@ const PatientDetail = () => {
               )}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Exercise Dialog */}
+      <Dialog open={isCreateExerciseOpen} onOpenChange={setIsCreateExerciseOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
+          <DialogHeader>
+            <DialogTitle className="break-words">Crear Nuevo Ejercicio</DialogTitle>
+            <DialogDescription className="break-words">
+              Crea un nuevo ejercicio para asignar a este paciente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleCreateExercise(); }}>
+            <div className="space-y-4 py-4 overflow-hidden">
+              <div className="space-y-2">
+                <Label htmlFor="create-titulo" className="break-words">Título *</Label>
+                <Input
+                  id="create-titulo"
+                  value={newExercise.titulo}
+                  onChange={(e) => setNewExercise({ ...newExercise, titulo: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="create-descripcion" className="break-words">Descripción</Label>
+                <Textarea
+                  id="create-descripcion"
+                  value={newExercise.descripcion}
+                  onChange={(e) => setNewExercise({ ...newExercise, descripcion: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="create-categoria" className="break-words">Categoría</Label>
+                <Select
+                  value={newExercise.categoria}
+                  onValueChange={(value) => setNewExercise({ ...newExercise, categoria: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona una categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["Ansiedad", "Depresión", "Mindfulness", "Autoestima", "Habilidades sociales", "Regulación emocional", "Trauma", "Otra"].map((categoria) => (
+                      <SelectItem key={categoria} value={categoria}>
+                        {categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="break-words">Archivos del Ejercicio</Label>
+                <ExerciseFileUpload
+                  onUploadComplete={handleExerciseFileUploadComplete}
+                  disabled={false}
+                  therapistId={user?.id}
+                />
+                {newExercise.archivo_url && (
+                  <div className="mt-2 p-3 border rounded-md bg-gray-50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2 min-w-0 flex-1">
+                        <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                        <span className="text-sm font-medium truncate">{newExercise.archivo_nombre}</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setNewExercise({ ...newExercise, archivo_url: "", archivo_id: "", archivo_nombre: "" })}
+                        className="text-red-600 hover:text-red-800 flex-shrink-0"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsCreateExerciseOpen(false);
+                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
+              }} className="flex-shrink-0">
+                Cancelar
+              </Button>
+              <Button type="submit" className="flex-shrink-0">Crear Ejercicio</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Exercise Dialog */}
+      <Dialog open={isAssignExerciseOpen} onOpenChange={setIsAssignExerciseOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
+          <DialogHeader>
+            <DialogTitle className="break-words">Asignar Ejercicio</DialogTitle>
+            <DialogDescription className="break-words">
+              Selecciona un ejercicio existente para asignar a este paciente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleAssignExercise(); }}>
+            <div className="space-y-4 py-4 overflow-hidden">
+              <div className="space-y-2">
+                <Label htmlFor="assign-exercise" className="break-words">Seleccionar Ejercicio</Label>
+                <Select
+                  value={selectedExercise}
+                  onValueChange={setSelectedExercise}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona un ejercicio" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableExercises.map((exercise) => (
+                      <SelectItem key={exercise.id} value={exercise.id.toString()}>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{exercise.titulo}</span>
+                          {exercise.categoria && (
+                            <span className="text-xs text-gray-500">{exercise.categoria}</span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsAssignExerciseOpen(false);
+                setSelectedExercise("");
+              }} className="flex-shrink-0">
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={!selectedExercise} className="flex-shrink-0">
+                Asignar Ejercicio
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
