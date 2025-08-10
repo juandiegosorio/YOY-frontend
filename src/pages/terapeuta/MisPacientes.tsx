@@ -74,6 +74,7 @@ const MisPacientes = () => {
     ha_hecho_constelaciones: boolean | null;
     telefono: string;
     fecha_nacimiento: string;
+    whatsapp_mensajeria_consentimiento: boolean;
   }>({
     email: '',
     nombre: '',
@@ -88,10 +89,12 @@ const MisPacientes = () => {
     ha_hecho_constelaciones: null,
     telefono: '',
     fecha_nacimiento: '',
+    whatsapp_mensajeria_consentimiento: false,
   });
   const [loading, setLoading] = useState(true);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isCreatingPatient, setIsCreatingPatient] = useState(false);
+  // Removed WhatsApp test dialog state
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -305,6 +308,7 @@ const MisPacientes = () => {
         ha_hecho_psicodelicos: newPatient.ha_hecho_psicodelicos,
         ha_hecho_constelaciones: newPatient.ha_hecho_constelaciones,
         fecha_nacimiento: newPatient.fecha_nacimiento?.trim() || null,
+        whatsapp_mensajeria_consentimiento: !!newPatient.whatsapp_mensajeria_consentimiento,
       };
 
       // Create unified patient data
@@ -326,6 +330,7 @@ const MisPacientes = () => {
         propuesta_terapia: cleanPatientData.propuesta_terapia,
         tipo_servicio: null, // Will be derived from sessions
         telefono: cleanPatientData.telefono,
+        whatsapp_mensajeria_consentimiento: cleanPatientData.whatsapp_mensajeria_consentimiento,
         fecha_nacimiento: cleanPatientData.fecha_nacimiento,
         
         // Therapy-specific information (optional)
@@ -382,6 +387,7 @@ const MisPacientes = () => {
         ha_hecho_constelaciones: null,
         telefono: '',
         fecha_nacimiento: '',
+        whatsapp_mensajeria_consentimiento: false,
       });
 
       // Note: Patient list will be refreshed when credentials dialog is closed
@@ -649,13 +655,15 @@ const MisPacientes = () => {
           <UserPlus className="mr-2 h-4 w-4" />
           Nuevo Paciente
         </Button>
-        <Button 
-          onClick={() => setIsInviteModalOpen(true)}
-          className="flex items-center gap-2"
-        >
-          <Mail className="h-4 w-4" />
-          Invitar Paciente
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => setIsInviteModalOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <Mail className="h-4 w-4" />
+            Invitar Paciente
+          </Button>
+        </div>
       </div>
 
       <div className="relative">
@@ -845,6 +853,19 @@ const MisPacientes = () => {
                    />
                    <Label htmlFor="ha_hecho_constelaciones" className="break-words">¿Ha hecho constelaciones antes?</Label>
                  </div>
+                  <div className="flex items-start space-x-2 pt-1">
+                    <Checkbox 
+                      id="whatsapp_consent" 
+                      checked={Boolean(newPatient.whatsapp_mensajeria_consentimiento)}
+                      onCheckedChange={(checked) => setNewPatient({
+                        ...newPatient, 
+                        whatsapp_mensajeria_consentimiento: checked === 'indeterminate' ? false : Boolean(checked)
+                      })}
+                    />
+                    <Label htmlFor="whatsapp_consent" className="break-words">
+                      Consiento recibir mensajes de WhatsApp al número indicado para temas de cobranza.
+                    </Label>
+                  </div>
                </div>
              </div>
              <DialogFooter>
@@ -896,6 +917,8 @@ const MisPacientes = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Removed WhatsApp Test Dialog */}
 
       {/* Credentials Dialog */}
       <Dialog open={isCredentialsDialogOpen} onOpenChange={() => {

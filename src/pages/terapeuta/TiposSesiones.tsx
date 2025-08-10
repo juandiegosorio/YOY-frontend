@@ -52,6 +52,7 @@ interface TipoSesion {
   activo: boolean;
   fecha_creacion: string;
   fecha_actualizacion: string;
+  valor: number;
 }
 
 interface TipoSesionForm {
@@ -59,6 +60,7 @@ interface TipoSesionForm {
   descripcion: string;
   campos: CampoSesion[];
   activo: boolean;
+  valor: number;
 }
 
 const TiposSesiones: React.FC = () => {
@@ -76,7 +78,8 @@ const TiposSesiones: React.FC = () => {
     nombre: '',
     descripcion: '',
     campos: [],
-    activo: true
+    activo: true,
+    valor: 0
   });
   
   const [newCampo, setNewCampo] = useState<CampoSesion>({
@@ -113,6 +116,10 @@ const TiposSesiones: React.FC = () => {
         toast.error('El nombre es requerido');
         return;
       }
+      if (!Number.isFinite(formData.valor) || formData.valor <= 0) {
+        toast.error('El valor debe ser un monto mayor que 0');
+        return;
+      }
 
       const response = await apiPost(`/tipos-sesion/?terapeuta_id=${user?.id}`, formData) as TipoSesion;
       setTiposSesiones(prev => [response, ...prev]);
@@ -129,6 +136,10 @@ const TiposSesiones: React.FC = () => {
     try {
       if (!selectedTipoSesion || !formData.nombre.trim()) {
         toast.error('El nombre es requerido');
+        return;
+      }
+      if (!Number.isFinite(formData.valor) || formData.valor <= 0) {
+        toast.error('El valor debe ser un monto mayor que 0');
         return;
       }
 
@@ -170,7 +181,8 @@ const TiposSesiones: React.FC = () => {
       nombre: '',
       descripcion: '',
       campos: [],
-      activo: true
+      activo: true,
+      valor: 0
     });
     setNewCampo({
       nombre: '',
@@ -192,7 +204,8 @@ const TiposSesiones: React.FC = () => {
       nombre: tipoSesion.nombre,
       descripcion: tipoSesion.descripcion || '',
       campos: [...tipoSesion.campos],
-      activo: tipoSesion.activo
+      activo: tipoSesion.activo,
+      valor: tipoSesion.valor
     });
     setIsEditModalOpen(true);
   };
@@ -299,6 +312,9 @@ const TiposSesiones: React.FC = () => {
                   <div className="text-sm text-gray-600">
                     <strong>Creado:</strong> {new Date(tipoSesion.fecha_creacion).toLocaleDateString()}
                   </div>
+                  <div className="text-sm text-gray-600">
+                    <strong>Valor:</strong> {`$${Number(tipoSesion.valor || 0).toFixed(2)}`}
+                  </div>
                 </div>
                 
                 <div className="flex flex-col sm:flex-row gap-2 mt-4">
@@ -368,6 +384,33 @@ const TiposSesiones: React.FC = () => {
                   placeholder="Describe el propósito y uso de este tipo de sesión..."
                   rows={3}
                 />
+              </div>
+
+              <div>
+                <Label htmlFor="valor" className="break-words">Valor (monetario)</Label>
+                <Input
+                  id="valor"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={formData.valor === 0 ? '' : formData.valor}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '') {
+                      setFormData(prev => ({ ...prev, valor: 0 }));
+                      return;
+                    }
+                    const num = Number(value);
+                    if (!Number.isNaN(num)) {
+                      setFormData(prev => ({ ...prev, valor: num }));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (["e", "E", "+", "-"].includes(e.key)) e.preventDefault();
+                  }}
+                  placeholder="Ej: 500.00"
+                />
+                <p className="text-xs text-gray-500 mt-1">Debe ser mayor que 0</p>
               </div>
 
               <div className="flex items-center space-x-2">
@@ -536,6 +579,33 @@ const TiposSesiones: React.FC = () => {
                   placeholder="Describe el propósito y uso de este tipo de sesión..."
                   rows={3}
                 />
+              </div>
+
+              <div>
+                <Label htmlFor="edit-valor" className="break-words">Valor (monetario)</Label>
+                <Input
+                  id="edit-valor"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={formData.valor === 0 ? '' : formData.valor}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === '') {
+                      setFormData(prev => ({ ...prev, valor: 0 }));
+                      return;
+                    }
+                    const num = Number(value);
+                    if (!Number.isNaN(num)) {
+                      setFormData(prev => ({ ...prev, valor: num }));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (["e", "E", "+", "-"].includes(e.key)) e.preventDefault();
+                  }}
+                  placeholder="Ej: 500.00"
+                />
+                <p className="text-xs text-gray-500 mt-1">Debe ser mayor que 0</p>
               </div>
 
               <div className="flex items-center space-x-2">
@@ -730,6 +800,11 @@ const TiposSesiones: React.FC = () => {
                   <span className="font-medium">Actualizado:</span>
                   <div>{new Date(selectedTipoSesion.fecha_actualizacion).toLocaleString()}</div>
                 </div>
+              </div>
+
+              <div>
+                <h4 className="font-medium mb-2">Valor</h4>
+                <div className="text-gray-700">{`$${Number(selectedTipoSesion.valor || 0).toFixed(2)}`}</div>
               </div>
             </div>
           )}
