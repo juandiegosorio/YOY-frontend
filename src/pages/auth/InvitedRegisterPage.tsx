@@ -33,6 +33,7 @@ interface RegistrationData {
   ha_hecho_psicodelicos: boolean | null;
   ha_hecho_constelaciones: boolean | null;
   propuesta_terapia: string | null;
+  whatsapp_mensajeria_consentimiento: boolean;
   password: string;
 }
 
@@ -60,6 +61,7 @@ export default function InvitedRegisterPage() {
     ha_hecho_psicodelicos: null,
     ha_hecho_constelaciones: null,
     propuesta_terapia: null,
+    whatsapp_mensajeria_consentimiento: false,
     password: ''
   });
 
@@ -395,6 +397,17 @@ export default function InvitedRegisterPage() {
                     onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_constelaciones: checked as boolean })}
                   />
                   <Label htmlFor="ha_hecho_constelaciones">He participado en constelaciones familiares</Label>
+                </div>
+
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="whatsapp_consent"
+                    checked={Boolean(formData.whatsapp_mensajeria_consentimiento)}
+                    onCheckedChange={(checked) => setFormData({ ...formData, whatsapp_mensajeria_consentimiento: Boolean(checked) })}
+                  />
+                  <Label htmlFor="whatsapp_consent">
+                    Consiento recibir mensajes de WhatsApp al número indicado para temas de cobranza.
+                  </Label>
                 </div>
               </div>
 

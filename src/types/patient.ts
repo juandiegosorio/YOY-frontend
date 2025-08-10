@@ -10,6 +10,7 @@ export interface Patient {
   ha_hecho_psicodelicos: boolean | null;
   ha_hecho_constelaciones: boolean | null;
   propuesta_terapia: string | null;
+  whatsapp_mensajeria_consentimiento?: boolean | null;
   tipo_servicio: "psicoterapia" | "psicodelicos" | "ambos" | null;
   fecha_creacion: string;
   terapeuta_id: string;
@@ -47,6 +48,7 @@ export interface UnifiedPatient {
   
   // Personal information from paciente table
   telefono: string | null;
+  whatsapp_mensajeria_consentimiento?: boolean | null;
   fecha_nacimiento: string | null;
   
   // Therapy-specific information from paciente table
@@ -80,6 +82,7 @@ export interface CreateUnifiedPatientRequest {
   propuesta_terapia: string | null;
   tipo_servicio: string | null;
   telefono: string | null;
+  whatsapp_mensajeria_consentimiento?: boolean; // send false if unchecked
   fecha_nacimiento: string | null;
   
   // Therapy-specific information

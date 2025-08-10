@@ -27,7 +27,7 @@ const features = [
   },
   {
     title: "Gestión Fluida de Archivos",
-    description: "Organiza sesiones de pacientes con estructuras de carpetas automatizadas.",
+    description: "Organiza sesiones de pacientes en Google Drive con estructuras de carpetas automatizadas.",
     icon: Folder,
     color: "text-therapy-gold",
     bg: "bg-therapy-cream/50"
