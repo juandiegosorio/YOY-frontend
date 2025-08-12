@@ -277,6 +277,16 @@ const PatientDetail = () => {
     return true;
   };
 
+  // Map raw backend error to a concise, user-friendly message
+  const toUserFriendlyTranscriptionError = (raw?: string): string => {
+    if (!raw) return 'La transcripción falló. Puedes intentar nuevamente.';
+    const text = String(raw);
+    if (/invalid_content|corrupt|corrupted|playable\s+audio|no\s+audio|audio\s+not\s+detected/i.test(text)) {
+      return 'No se detectó audio válido en el video. Asegúrate de subir un video reproducible con audio claro e inténtalo de nuevo.';
+    }
+    return 'La transcripción falló. Puedes intentar nuevamente.';
+  };
+
   // Check if form state has actually changed
   const hasFormChanged = () => {
     if (!lastSavedState.current) {
@@ -362,8 +372,12 @@ const PatientDetail = () => {
             });
           } else if (progress.estado === "fallido") {
             setIsTranscriptLoading(false);
+            // Log raw error for debugging, but show a concise message to the user
+            if (progress.mensaje_error) {
+              console.warn('Transcription failed (raw):', progress.mensaje_error);
+            }
             toast.error("Error en la transcripción", {
-              description: progress.mensaje_error || "La transcripción falló. Puedes intentar nuevamente.",
+              description: toUserFriendlyTranscriptionError(progress.mensaje_error),
               duration: 4000,
             });
           } else {
