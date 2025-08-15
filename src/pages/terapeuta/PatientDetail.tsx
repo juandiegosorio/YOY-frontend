@@ -174,7 +174,7 @@ const PatientDetail = () => {
 
   // New session form state (from original NuevaSesion)
   const [sessionFormLoading, setSessionFormLoading] = useState(false);
-  const [sessionType, setSessionType] = useState<SessionType>("psicoterapia");
+  const [sessionType, setSessionType] = useState<SessionType>("");
   const [fecha, setFecha] = useState(format(new Date(), "yyyy-MM-dd"));
 
 
@@ -226,6 +226,8 @@ const PatientDetail = () => {
   
   // Store the last saved state to compare for changes
   const lastSavedState = useRef<any>(null);
+  // Derived flag: show form only when a type is chosen or a draft is active
+  const isFormVisible = Boolean(sessionType) || Boolean(currentDraftId);
 
   // Create a memoized object representing the current form state
   const currentFormState = useMemo(() => ({
@@ -1728,6 +1730,7 @@ const PatientDetail = () => {
     setAsyncSessionTitle('');
     setAsyncSessionDescription('');
     setPatientAnalysisPreview('');
+    setSessionType(''); // Reset session type to hide the form
     
     // Reset the saved state
     lastSavedState.current = null;
@@ -2763,128 +2766,131 @@ const PatientDetail = () => {
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div>
-                    <Label htmlFor="date">Fecha</Label>
-                    <Input
-                      type="date"
-                      id="date"
-                      value={fecha}
-                      onChange={(e) => setFecha(e.target.value)}
-                      disabled={sessionFormLoading}
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="sessionTitle">Título de la Sesión</Label>
-                    <Input
-                      type="text"
-                      id="sessionTitle"
-                      value={asyncSessionTitle}
-                      onChange={(e) => setAsyncSessionTitle(e.target.value)}
-                      placeholder="Título descriptivo de la sesión..."
-                      disabled={sessionFormLoading}
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="sessionDescription">Descripción</Label>
-                    <Textarea
-                      id="sessionDescription"
-                      value={asyncSessionDescription}
-                      onChange={(e) => setAsyncSessionDescription(e.target.value)}
-                      placeholder="Descripción breve de la sesión..."
-                      disabled={sessionFormLoading}
-                      rows={2}
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="numSpeakers" className="flex items-center gap-2">
-                      <Users className="w-4 h-4" />
-                      Número de Voces en el Video
-                    </Label>
-                    <Select
-                      value={numSpeakers.toString()}
-                      onValueChange={(value) => {
-                        console.log("🔄 numSpeakers changing from", numSpeakers, "to", parseInt(value));
-                        setNumSpeakers(parseInt(value));
-                      }}
-                      disabled={sessionFormLoading}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecciona el número de voces" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 voz (solo paciente)</SelectItem>
-                        <SelectItem value="2">2 voces (paciente + terapeuta)</SelectItem>
-                        <SelectItem value="3">3 voces (sesión grupal)</SelectItem>
-                        <SelectItem value="4">4 voces (sesión grupal)</SelectItem>
-                        <SelectItem value="32">5+ voces (sesión grupal)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-sm text-gray-600 mt-1">
-                      Esto ayuda a mejorar la precisión de la transcripción automática
-                    </p>
-                  </div>
-
-                  {/* Basic Session Information Fields */}
-                  <div className="border-t pt-4 mt-4">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center">
-                      <FileText className="w-5 h-5 mr-2" />
-                      Información Básica de la Sesión
-                    </h3>
-                    
-                    <div className="space-y-4">
+                  {isFormVisible && (
+                    <>
                       <div>
-                        <Label htmlFor="notas">Notas de la Sesión</Label>
-                        <Textarea
-                          id="notas"
-                          value={notas}
-                          onChange={(e) => setNotas(e.target.value)}
-                          placeholder="Escribe las notas generales de la sesión..."
+                        <Label htmlFor="date">Fecha</Label>
+                        <Input
+                          type="date"
+                          id="date"
+                          value={fecha}
+                          onChange={(e) => setFecha(e.target.value)}
                           disabled={sessionFormLoading}
-                          rows={3}
                         />
                       </div>
-                      
+
                       <div>
-                        <Label htmlFor="temasImportantes">Temas Importantes</Label>
-                        <Textarea
-                          id="temasImportantes"
-                          value={temasImportantes}
-                          onChange={(e) => setTemasImportantes(e.target.value)}
-                          placeholder="Escribe los temas importantes tratados..."
+                        <Label htmlFor="sessionTitle">Título de la Sesión</Label>
+                        <Input
+                          type="text"
+                          id="sessionTitle"
+                          value={asyncSessionTitle}
+                          onChange={(e) => setAsyncSessionTitle(e.target.value)}
+                          placeholder="Título descriptivo de la sesión..."
                           disabled={sessionFormLoading}
-                          rows={3}
                         />
                       </div>
-                      
+
                       <div>
-                        <Label htmlFor="intencion">Intención</Label>
+                        <Label htmlFor="sessionDescription">Descripción</Label>
                         <Textarea
-                          id="intencion"
-                          value={intencion}
-                          onChange={(e) => setIntencion(e.target.value)}
-                          placeholder="Escribe la intención de la sesión..."
+                          id="sessionDescription"
+                          value={asyncSessionDescription}
+                          onChange={(e) => setAsyncSessionDescription(e.target.value)}
+                          placeholder="Descripción breve de la sesión..."
                           disabled={sessionFormLoading}
-                          rows={3}
+                          rows={2}
                         />
                       </div>
-                      
+
                       <div>
-                        <Label htmlFor="observaciones">Observaciones</Label>
-                        <Textarea
-                          id="observaciones"
-                          value={observaciones}
-                          onChange={(e) => setObservaciones(e.target.value)}
-                          placeholder="Escribe observaciones adicionales..."
+                        <Label htmlFor="numSpeakers" className="flex items-center gap-2">
+                          <Users className="w-4 h-4" />
+                          Número de Voces en el Video
+                        </Label>
+                        <Select
+                          value={numSpeakers.toString()}
+                          onValueChange={(value) => {
+                            console.log("🔄 numSpeakers changing from", numSpeakers, "to", parseInt(value));
+                            setNumSpeakers(parseInt(value));
+                          }}
                           disabled={sessionFormLoading}
-                          rows={3}
-                        />
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona el número de voces" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">1 voz (solo paciente)</SelectItem>
+                            <SelectItem value="2">2 voces (paciente + terapeuta)</SelectItem>
+                            <SelectItem value="3">3 voces (sesión grupal)</SelectItem>
+                            <SelectItem value="4">4 voces (sesión grupal)</SelectItem>
+                            <SelectItem value="32">5+ voces (sesión grupal)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-gray-600 mt-1">
+                          Esto ayuda a mejorar la precisión de la transcripción automática
+                        </p>
                       </div>
-                    </div>
-                  </div>
+
+                      {/* Basic Session Information Fields */}
+                      <div className="border-t pt-4 mt-4">
+                        <h3 className="text-lg font-semibold mb-4 flex items-center">
+                          <FileText className="w-5 h-5 mr-2" />
+                          Información Básica de la Sesión
+                        </h3>
+                        
+                        <div className="space-y-4">
+                          <div>
+                            <Label htmlFor="notas">Notas de la Sesión</Label>
+                            <Textarea
+                              id="notas"
+                              value={notas}
+                              onChange={(e) => setNotas(e.target.value)}
+                              placeholder="Escribe las notas generales de la sesión..."
+                              disabled={sessionFormLoading}
+                              rows={3}
+                            />
+                          </div>
+                          
+                          <div>
+                            <Label htmlFor="temasImportantes">Temas Importantes</Label>
+                            <Textarea
+                              id="temasImportantes"
+                              value={temasImportantes}
+                              onChange={(e) => setTemasImportantes(e.target.value)}
+                              placeholder="Escribe los temas importantes tratados..."
+                              disabled={sessionFormLoading}
+                              rows={3}
+                            />
+                          </div>
+                          
+                          <div>
+                            <Label htmlFor="intencion">Intención</Label>
+                            <Textarea
+                              id="intencion"
+                              value={intencion}
+                              onChange={(e) => setIntencion(e.target.value)}
+                              placeholder="Escribe la intención de la sesión..."
+                              disabled={sessionFormLoading}
+                              rows={3}
+                            />
+                          </div>
+                          
+                          <div>
+                            <Label htmlFor="observaciones">Observaciones</Label>
+                            <Textarea
+                              id="observaciones"
+                              value={observaciones}
+                              onChange={(e) => setObservaciones(e.target.value)}
+                              placeholder="Escribe observaciones adicionales..."
+                              disabled={sessionFormLoading}
+                              rows={3}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -2997,6 +3003,7 @@ const PatientDetail = () => {
             )}
 
             {/* Video Upload Section */}
+            {isFormVisible && (
             <Card className="mt-6">
               <CardHeader>
                 <CardTitle className="flex items-center">
@@ -3021,7 +3028,7 @@ const PatientDetail = () => {
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
                     onStartBackgroundTranscription={startBackgroundTranscription}
-                    disabled={sessionFormLoading}
+                    disabled={sessionFormLoading || !currentDraftId}
                     existingVideoUrl={videoUrl || undefined}
                     existingFileKey={videoFileKey || undefined}
                     existingTranscript={transcriptPreview || undefined}
@@ -3151,8 +3158,10 @@ const PatientDetail = () => {
                 </div>
               </CardContent>
             </Card>
+            )}
 
             {/* Action Buttons */}
+            {isFormVisible && (
             <div className="flex gap-3 mt-6">
               {currentDraftId && (
                 <Button
@@ -3190,9 +3199,10 @@ const PatientDetail = () => {
                 )}
               </Button>
             </div>
+            )}
 
             {/* Save Status and Draft Info */}
-            {currentDraftId && (
+            {isFormVisible && currentDraftId && (
               <div className="mt-3 text-sm text-gray-600 bg-blue-50 p-3 rounded-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
