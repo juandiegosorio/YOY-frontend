@@ -399,16 +399,7 @@ export default function InvitedRegisterPage() {
                   <Label htmlFor="ha_hecho_constelaciones">He participado en constelaciones familiares</Label>
                 </div>
 
-                <div className="flex items-start space-x-2">
-                  <Checkbox
-                    id="whatsapp_consent"
-                    checked={Boolean(formData.whatsapp_mensajeria_consentimiento)}
-                    onCheckedChange={(checked) => setFormData({ ...formData, whatsapp_mensajeria_consentimiento: Boolean(checked) })}
-                  />
-                  <Label htmlFor="whatsapp_consent">
-                    Consiento recibir mensajes de WhatsApp al número indicado para temas de cobranza.
-                  </Label>
-                </div>
+
               </div>
 
               <div className="space-y-2">
@@ -445,6 +436,28 @@ export default function InvitedRegisterPage() {
                     required
                     minLength={6}
                   />
+                </div>
+              </div>
+
+              {/* WhatsApp Consent - Clearly visible at the end */}
+              <div className="border-t pt-6 mt-6">
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                  <div className="flex items-start space-x-3">
+                    <Checkbox
+                      id="whatsapp_consent"
+                      checked={Boolean(formData.whatsapp_mensajeria_consentimiento)}
+                      onCheckedChange={(checked) => setFormData({ ...formData, whatsapp_mensajeria_consentimiento: Boolean(checked) })}
+                      className="mt-1"
+                    />
+                    <div className="flex-1">
+                      <Label htmlFor="whatsapp_consent" className="text-sm font-medium text-blue-900">
+                        Consentimiento de WhatsApp
+                      </Label>
+                      <p className="text-sm text-blue-700 mt-1">
+                        Consiento recibir mensajes de WhatsApp al número indicado para temas relacionados con cobranza y comunicaciones del tratamiento.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
 

@@ -691,7 +691,7 @@ const MisPacientes = () => {
       )}
 
       <Dialog open={isAddPatientOpen} onOpenChange={setIsAddPatientOpen}>
-         <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
+         <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto p-6">
            <DialogHeader>
              <DialogTitle className="break-words">Añadir nuevo paciente</DialogTitle>
              <DialogDescription className="break-words">
@@ -699,7 +699,7 @@ const MisPacientes = () => {
              </DialogDescription>
            </DialogHeader>
                         <form onSubmit={(e) => { e.preventDefault(); handleAddPatient(); }}>
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 overflow-hidden">
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
                {/* Login Credentials Section */}
                <div className="space-y-1 md:col-span-2">
                  <Label className="text-sm font-semibold text-blue-600 break-words">Credenciales de Acceso</Label>
@@ -853,21 +853,35 @@ const MisPacientes = () => {
                    />
                    <Label htmlFor="ha_hecho_constelaciones" className="break-words">¿Ha hecho constelaciones antes?</Label>
                  </div>
-                  <div className="flex items-start space-x-2 pt-1">
-                    <Checkbox 
-                      id="whatsapp_consent" 
-                      checked={Boolean(newPatient.whatsapp_mensajeria_consentimiento)}
-                      onCheckedChange={(checked) => setNewPatient({
-                        ...newPatient, 
-                        whatsapp_mensajeria_consentimiento: checked === 'indeterminate' ? false : Boolean(checked)
-                      })}
-                    />
-                    <Label htmlFor="whatsapp_consent" className="break-words">
-                      Consiento recibir mensajes de WhatsApp al número indicado para temas de cobranza.
-                    </Label>
-                  </div>
+
                </div>
              </div>
+
+             {/* WhatsApp Consent - Clearly visible at the end */}
+             <div className="border-t pt-6 mt-6 mb-6">
+               <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                 <div className="flex items-start space-x-3">
+                   <Checkbox 
+                     id="whatsapp_consent" 
+                     checked={Boolean(newPatient.whatsapp_mensajeria_consentimiento)}
+                     onCheckedChange={(checked) => setNewPatient({
+                       ...newPatient, 
+                       whatsapp_mensajeria_consentimiento: checked === 'indeterminate' ? false : Boolean(checked)
+                     })}
+                     className="mt-1"
+                   />
+                   <div className="flex-1">
+                     <Label htmlFor="whatsapp_consent" className="text-sm font-medium text-blue-900">
+                       Consentimiento de WhatsApp
+                     </Label>
+                     <p className="text-sm text-blue-700 mt-1">
+                       Consiento recibir mensajes de WhatsApp al número indicado para temas relacionados con cobranza y comunicaciones del tratamiento.
+                     </p>
+                   </div>
+                 </div>
+               </div>
+             </div>
+
              <DialogFooter>
                <Button type="button" variant="outline" onClick={() => setIsAddPatientOpen(false)} disabled={isCreatingPatient} className="flex-shrink-0">
                  Cancelar
