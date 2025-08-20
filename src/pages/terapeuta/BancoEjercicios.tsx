@@ -809,33 +809,23 @@ const BancoEjercicios = () => {
   // Handle file download
   const handleDownloadFile = async (fileUrl: string, fileName?: string) => {
     try {
-      const uploader = createS3ExerciseUploader();
+      // Extract the file key from the URL
       const fileKey = fileUrl.replace('/aws-s3/files/', '');
-      const result = await uploader.getDownloadUrl(fileKey);
       
-      if (result.success && result.downloadUrl) {
-        const link = document.createElement('a');
-        link.href = result.downloadUrl;
-        link.download = fileName || 'archivo';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        
-        toast({
-          title: "Descarga iniciada",
-          description: "El archivo se está descargando.",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: result.error || "Error al descargar el archivo.",
-          variant: "destructive",
-        });
-      }
+      const response = await apiGet(`/aws-s3/files/${fileKey}`) as {
+        download_url: string;
+        file_key: string;
+        expires_in: number;
+      };
+      
+      // Open in new tab for viewing/downloading
+      window.open(response.download_url, '_blank');
+      
     } catch (error) {
+      console.error('Error getting file URL:', error);
       toast({
         title: "Error",
-        description: "Error al descargar el archivo.",
+        description: "Error al acceder al archivo. Por favor intenta de nuevo.",
         variant: "destructive",
       });
     }
@@ -853,34 +843,37 @@ const BancoEjercicios = () => {
     }
 
     try {
-      const uploader = createS3ExerciseUploader();
-      
       for (let i = 0; i < exercise.archivo_url.length; i++) {
         const fileUrl = exercise.archivo_url[i];
-        const fileKey = fileUrl.replace('/aws-s3/files/', '');
-        const result = await uploader.getDownloadUrl(fileKey);
         
-        if (result.success && result.downloadUrl) {
-          const link = document.createElement('a');
-          link.href = result.downloadUrl;
-          link.download = `ejercicio_${exercise.id}_archivo_${i + 1}`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+        try {
+          // Extract the file key from the URL
+          const fileKey = fileUrl.replace('/aws-s3/files/', '');
           
-          // Small delay between downloads
+          const response = await apiGet(`/aws-s3/files/${fileKey}`) as {
+            download_url: string;
+            file_key: string;
+            expires_in: number;
+          };
+          
+          // Open each file in a new tab
+          window.open(response.download_url, '_blank');
+          
+          // Small delay between opening tabs
           await new Promise(resolve => setTimeout(resolve, 500));
+        } catch (error) {
+          console.error(`Error getting URL for file ${i + 1}:`, error);
         }
       }
       
       toast({
-        title: "Descarga completada",
-        description: "Todos los archivos se han descargado.",
+        title: "Archivos abiertos",
+        description: "Los archivos se han abierto en nuevas pestañas.",
       });
     } catch (error) {
       toast({
         title: "Error",
-        description: "Error al descargar los archivos.",
+        description: "Error al acceder a los archivos.",
         variant: "destructive",
       });
     }
