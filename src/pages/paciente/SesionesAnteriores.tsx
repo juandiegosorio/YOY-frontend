@@ -27,6 +27,7 @@ interface Session {
   analisis_ia_paciente?: string;
   duracion_minutos?: number;
   tipo_sesion_id: string;
+  tipo_sesion?: string;
   notas?: string;
   temas_importantes?: string;
   intencion?: string;
@@ -49,21 +50,17 @@ export default function SesionesAnteriores() {
   const [error, setError] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
   const [loadingSession, setLoadingSession] = useState(false);
-  const [sessionTypes, setSessionTypes] = useState<TipoSesion[]>([]);
+
   const [openDialog, setOpenDialog] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // Fetch sessions and session types in parallel
-        const [sessionsData, sessionTypesData] = await Promise.all([
-          apiGet<Session[]>('/sesiones/paciente/mis-sesiones'),
-          apiGet<TipoSesion[]>('/tipos-sesion/').catch(() => []) // Graceful fallback
-        ]);
+        // Fetch sessions (session type data is included in each session)
+        const sessionsData = await apiGet<Session[]>('/sesiones/paciente/mis-sesiones');
         
         setSessions(sessionsData);
-        setSessionTypes(sessionTypesData);
         setError(null);
       } catch (err) {
         console.error('Error fetching data:', err);
@@ -95,12 +92,13 @@ export default function SesionesAnteriores() {
   };
 
   const getSessionTypeInfo = (session: Session) => {
-    const sessionTypeData = sessionTypes.find(type => type.id === session.tipo_sesion_id);
+    // Use the session type data included in the session object
+    const sessionTypeData = session.tipo_sesion;
     
     return {
-      name: sessionTypeData?.nombre || 'Tipo desconocido',
-      icon: ['psicoterapia'].includes(sessionTypeData?.nombre.toLowerCase() || '') ? 'brain' : 'leaf',
-      isLegacy: ['psicoterapia', 'psicodelica'].includes(sessionTypeData?.nombre.toLowerCase() || '')
+      name: sessionTypeData || 'Tipo personalizado',
+      icon: ['psicoterapia'].includes((sessionTypeData || '').toLowerCase()) ? 'brain' : 'leaf',
+      isLegacy: ['psicoterapia', 'psicodelica'].includes((sessionTypeData || '').toLowerCase())
     };
   };
 
@@ -192,10 +190,10 @@ export default function SesionesAnteriores() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold">Sesiones Anteriores</h1>
-        <p className="text-muted-foreground mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold">Sesiones Anteriores</h1>
+        <p className="text-muted-foreground mt-2 text-sm sm:text-base">
           Aquí puedes revisar todas tus sesiones de terapia anteriores
         </p>
       </div>
@@ -223,52 +221,52 @@ export default function SesionesAnteriores() {
                     className="cursor-pointer hover:bg-gray-50 transition-colors"
                     onClick={() => handleSessionClick(session.id)}
                   >
-                    <CardHeader>
-                      <CardTitle className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <Badge variant="outline">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                          <Badge variant="outline" className="w-fit">
                             Sesión #{session.numero_sesion}
                           </Badge>
-                          <span className="text-lg">
+                          <span className="text-base sm:text-lg font-medium">
                             {formatDate(session.fecha)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
                           <div className="flex items-center gap-1">
-                            <Calendar className="h-4 w-4" />
+                            <Calendar className="h-3 w-3 sm:h-4 sm:w-4" />
                             <span>{formatTime(session.fecha)}</span>
                           </div>
                           {session.duracion_minutos && (
                             <div className="flex items-center gap-1">
-                              <Clock className="h-4 w-4" />
+                              <Clock className="h-3 w-3 sm:h-4 sm:w-4" />
                               <span>{formatDuration(session.duracion_minutos)}</span>
                             </div>
                           )}
                         </div>
                       </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center justify-between">
+                    <CardContent className="pt-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="space-y-1">
                           <p className="text-sm text-muted-foreground">
                             {getSessionTypeInfo(session).name}
                           </p>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           {session.video_url && (
-                            <Badge variant="secondary" className="flex items-center gap-1">
+                            <Badge variant="secondary" className="flex items-center gap-1 text-xs">
                               <Video className="h-3 w-3" />
                               Video
                             </Badge>
                           )}
                           {session.transcripcion && (
-                            <Badge variant="secondary" className="flex items-center gap-1">
+                            <Badge variant="secondary" className="flex items-center gap-1 text-xs">
                               <FileText className="h-3 w-3" />
                               Transcripción
                             </Badge>
                           )}
                           {session.analisis_ia_paciente && (
-                            <Badge variant="secondary" className="flex items-center gap-1">
+                            <Badge variant="secondary" className="flex items-center gap-1 text-xs">
                               <User className="h-3 w-3" />
                               Análisis IA
                             </Badge>
@@ -278,15 +276,15 @@ export default function SesionesAnteriores() {
                     </CardContent>
                   </Card>
                 </DialogTrigger>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center gap-3">
-                      <Badge variant="outline">
+                <DialogContent className="w-[95vw] sm:w-[90vw] md:w-[85vw] lg:w-[80vw] xl:max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader className="px-2 sm:px-0">
+                    <DialogTitle className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                      <Badge variant="outline" className="w-fit">
                         Sesión #{session.numero_sesion}
                       </Badge>
-                      <span>{formatDate(session.fecha)} - {formatTime(session.fecha)}</span>
+                      <span className="text-sm sm:text-base">{formatDate(session.fecha)} - {formatTime(session.fecha)}</span>
                       {session.duracion_minutos && (
-                        <Badge variant="secondary">
+                        <Badge variant="secondary" className="w-fit">
                           {formatDuration(session.duracion_minutos)}
                         </Badge>
                       )}
@@ -299,17 +297,17 @@ export default function SesionesAnteriores() {
                       <span className="ml-2">Cargando detalles...</span>
                     </div>
                   ) : selectedSession ? (
-                    <div className="space-y-6">
+                    <div className="space-y-6 px-2 sm:px-0">
                       {/* Session Type and Basic Info */}
                       <div className="grid grid-cols-1 gap-4">
                         <div>
-                          <span className="font-medium text-gray-600">Tipo de Sesión:</span>
-                          <div className="flex items-center mt-1">
-                            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                          <span className="font-medium text-gray-600 text-sm sm:text-base">Tipo de Sesión:</span>
+                          <div className="flex flex-wrap items-center mt-1 gap-2">
+                            <Badge variant="outline" className="bg-blue-50 text-blue-700 text-xs sm:text-sm">
                               {getSessionTypeInfo(selectedSession).name}
                             </Badge>
                             {!getSessionTypeInfo(selectedSession).isLegacy && (
-                              <Badge variant="outline" className="ml-2 bg-purple-50 text-purple-700">
+                              <Badge variant="outline" className="bg-purple-50 text-purple-700 text-xs sm:text-sm">
                                 Personalizada
                               </Badge>
                             )}
@@ -326,49 +324,7 @@ export default function SesionesAnteriores() {
                           </h4>
                           
                           <div className="space-y-4">
-                            {selectedSession.notas && (
-                              <div>
-                                <h5 className="font-medium mb-2 text-gray-700">Notas de la Sesión</h5>
-                                <div className="bg-gray-50 p-4 rounded-lg">
-                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                    {selectedSession.notas}
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-                            
-                            {selectedSession.temas_importantes && (
-                              <div>
-                                <h5 className="font-medium mb-2 text-gray-700">Temas Importantes</h5>
-                                <div className="bg-blue-50 p-4 rounded-lg">
-                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                    {selectedSession.temas_importantes}
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-                            
-                            {selectedSession.intencion && (
-                              <div>
-                                <h5 className="font-medium mb-2 text-gray-700">Intención</h5>
-                                <div className="bg-green-50 p-4 rounded-lg">
-                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                    {selectedSession.intencion}
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-                            
-                            {selectedSession.observaciones && (
-                              <div>
-                                <h5 className="font-medium mb-2 text-gray-700">Observaciones</h5>
-                                <div className="bg-gray-50 p-4 rounded-lg">
-                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                                    {selectedSession.observaciones}
-                                  </p>
-                                </div>
-                              </div>
-                            )}
+
                           </div>
                         </div>
                       )}
@@ -376,17 +332,17 @@ export default function SesionesAnteriores() {
                       {/* Custom Fields from campos_datos */}
                       {selectedSession.campos_datos && Object.keys(selectedSession.campos_datos).length > 0 && (
                         <div className="border-t pt-4">
-                          <h4 className="font-semibold mb-4 flex items-center text-lg">
-                            <Settings className="w-5 h-5 mr-2" />
+                          <h4 className="font-semibold mb-4 flex items-center text-base sm:text-lg">
+                            <Settings className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
                             Campos Específicos
                           </h4>
                           
                           <div className="space-y-4">
                             {Object.entries(selectedSession.campos_datos).map(([fieldName, fieldValue]) => (
                               <div key={fieldName}>
-                                <h5 className="font-medium mb-2 text-gray-700">{fieldName}</h5>
-                                <div className="bg-purple-50 p-4 rounded-lg">
-                                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                <h5 className="font-medium mb-2 text-gray-700 text-sm sm:text-base">{fieldName}</h5>
+                                <div className="bg-purple-50 p-3 sm:p-4 rounded-lg">
+                                  <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
                                     {typeof fieldValue === 'object' ? JSON.stringify(fieldValue, null, 2) : String(fieldValue)}
                                   </p>
                                 </div>
@@ -399,8 +355,8 @@ export default function SesionesAnteriores() {
                       {/* Video Section */}
                       {selectedSession.video_url && (
                         <div className="border-t pt-4">
-                          <div className="flex items-center justify-between mb-2">
-                            <h4 className="font-semibold flex items-center">
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                            <h4 className="font-semibold flex items-center text-sm sm:text-base">
                               <Video className="w-4 h-4 mr-2" />
                               Video de la Sesión
                             </h4>
@@ -408,9 +364,9 @@ export default function SesionesAnteriores() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleVideoDownload(selectedSession.id)}
-                              className="flex items-center gap-2"
+                              className="flex items-center gap-2 w-fit text-xs sm:text-sm"
                             >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <svg className="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                               </svg>
                               Descargar
@@ -428,12 +384,12 @@ export default function SesionesAnteriores() {
                       {/* Transcription Section */}
                       {selectedSession.transcripcion && (
                         <div className="border-t pt-4">
-                          <h4 className="font-semibold mb-2 flex items-center">
+                          <h4 className="font-semibold mb-2 flex items-center text-sm sm:text-base">
                             <FileText className="w-4 h-4 mr-2" />
                             Transcripción de la Sesión
                           </h4>
-                          <div className="bg-gray-50 p-4 rounded-lg max-h-60 overflow-y-auto">
-                            <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                          <div className="bg-gray-50 p-3 sm:p-4 rounded-lg max-h-48 sm:max-h-60 overflow-y-auto">
+                            <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
                               {selectedSession.transcripcion}
                             </p>
                           </div>
@@ -443,12 +399,12 @@ export default function SesionesAnteriores() {
                       {/* Number of Speakers */}
                       {selectedSession.video_url && selectedSession.transcripcion && selectedSession.num_voces && (
                         <div className="border-t pt-4">
-                          <h4 className="font-semibold mb-2 flex items-center">
+                          <h4 className="font-semibold mb-2 flex items-center text-sm sm:text-base">
                             <Users className="w-4 h-4 mr-2" />
                             Configuración de Transcripción
                           </h4>
                           <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
-                            <p className="text-sm text-blue-800">
+                            <p className="text-xs sm:text-sm text-blue-800">
                               <span className="font-medium">Número de voces detectadas:</span> {selectedSession.num_voces}
                               {selectedSession.num_voces === 1 && " (solo paciente)"}
                               {selectedSession.num_voces === 2 && " (paciente + terapeuta)"}
@@ -461,14 +417,14 @@ export default function SesionesAnteriores() {
                       {/* AI Analysis Section */}
                       {selectedSession.analisis_ia_paciente && (
                         <div className="border-t pt-4">
-                          <h4 className="font-semibold mb-2 flex items-center">
+                          <h4 className="font-semibold mb-2 flex items-center text-sm sm:text-base">
                             <Brain className="w-4 h-4 mr-2" />
                             Análisis de Inteligencia Artificial
                           </h4>
-                          <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
+                          <div className="bg-blue-50 border border-blue-200 p-3 sm:p-4 rounded-lg">
                             <div className="prose prose-sm max-w-none">
                               <div 
-                                className="text-sm leading-relaxed whitespace-pre-wrap"
+                                className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words"
                                 dangerouslySetInnerHTML={{ 
                                   __html: selectedSession.analisis_ia_paciente.replace(/\n/g, '<br/>') 
                                 }}
@@ -480,7 +436,7 @@ export default function SesionesAnteriores() {
 
                       {/* Session Timestamps */}
                       <div className="pt-4 border-t">
-                        <div className="text-xs text-gray-500 space-y-1">
+                        <div className="text-xs text-gray-500 space-y-1 break-words">
                           <div>
                             <span className="font-medium">Fecha de sesión:</span> {new Date(selectedSession.fecha).toLocaleString()}
                           </div>

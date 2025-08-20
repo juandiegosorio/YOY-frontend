@@ -299,35 +299,40 @@ export default function EjerciciosSugeridos() {
     return (
       <div className="space-y-4">
         {/* Filter Controls */}
-        <div className="flex items-center gap-2 mb-4">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium text-muted-foreground">Filtrar:</span>
-          <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-xs sm:text-sm font-medium text-muted-foreground">Filtrar:</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant={exerciseFilter === 'all' ? 'default' : 'outline'}
               onClick={() => setExerciseFilter('all')}
-              className="text-xs"
+              className="text-xs flex-shrink-0"
             >
-              Todos ({unifiedExercises.length})
+              <span className="hidden sm:inline">Todos ({unifiedExercises.length})</span>
+              <span className="sm:hidden">Todos</span>
             </Button>
             <Button
               size="sm"
               variant={exerciseFilter === 'individual' ? 'default' : 'outline'}
               onClick={() => setExerciseFilter('individual')}
-              className="text-xs flex items-center gap-1"
+              className="text-xs flex items-center gap-1 flex-shrink-0"
             >
               <User className="h-3 w-3" />
-              Individual ({unifiedExercises.filter(ex => ex.source === 'individual').length})
+              <span className="hidden sm:inline">Individual ({unifiedExercises.filter(ex => ex.source === 'individual').length})</span>
+              <span className="sm:hidden">Indiv.</span>
             </Button>
             <Button
               size="sm"
               variant={exerciseFilter === 'modules' ? 'default' : 'outline'}
               onClick={() => setExerciseFilter('modules')}
-              className="text-xs flex items-center gap-1"
+              className="text-xs flex items-center gap-1 flex-shrink-0"
             >
               <Users className="h-3 w-3" />
-              Módulos ({unifiedExercises.filter(ex => ex.source === 'module').length})
+              <span className="hidden sm:inline">Módulos ({unifiedExercises.filter(ex => ex.source === 'module').length})</span>
+              <span className="sm:hidden">Mód.</span>
             </Button>
           </div>
         </div>
@@ -517,7 +522,7 @@ export default function EjerciciosSugeridos() {
                   </CardContent>
                 </Card>
               </DialogTrigger>
-              <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+              <DialogContent className="w-[95vw] sm:w-[90vw] md:w-[85vw] lg:w-[80vw] xl:max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-3">
                     <BookOpen className="h-6 w-6 text-primary" />
@@ -989,27 +994,32 @@ export default function EjerciciosSugeridos() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold">Ejercicios y Módulos</h1>
-        <p className="text-muted-foreground mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold">Ejercicios y Módulos</h1>
+        <p className="text-muted-foreground mt-2 text-sm sm:text-base">
           Accede a todos los ejercicios y módulos que tu terapeuta te ha asignado
         </p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="exercises" className="flex items-center gap-2">
-            <Dumbbell className="h-4 w-4" />
-            Ejercicios ({unifiedExercises.length})
+          <TabsTrigger value="exercises" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+            <Dumbbell className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Ejercicios</span>
+            <span className="sm:hidden">Ejerc.</span>
+            <span className="hidden sm:inline">({unifiedExercises.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="modules" className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4" />
-            Módulos ({modules.length})
+          <TabsTrigger value="modules" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+            <BookOpen className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Módulos</span>
+            <span className="sm:hidden">Mód.</span>
+            <span className="hidden sm:inline">({modules.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="progress" className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4" />
-            Mi Progreso
+          <TabsTrigger value="progress" className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
+            <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Mi Progreso</span>
+            <span className="sm:hidden">Prog.</span>
           </TabsTrigger>
         </TabsList>
         
@@ -1029,7 +1039,7 @@ export default function EjerciciosSugeridos() {
       {/* Exercise Detail Dialog */}
       <Dialog open={!!selectedExercise} onOpenChange={(open) => !open && setSelectedExercise(null)}>
         {selectedExercise && (
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogContent className="w-[95vw] sm:w-[90vw] md:w-[85vw] lg:w-[80vw] xl:max-w-2xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-3">
                 <Dumbbell className="h-6 w-6 text-primary" />
@@ -1104,23 +1114,29 @@ export default function EjerciciosSugeridos() {
                     <div className="flex gap-2">
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => window.open(selectedExercise.archivo_url, '_blank')}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-1" />
-                        Ver
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = selectedExercise.archivo_url!;
-                          link.download = selectedExercise.titulo;
-                          link.click();
+                        onClick={async () => {
+                          try {
+                            // Handle both string and array cases for archivo_url
+                            const fileUrl = Array.isArray(selectedExercise.archivo_url) 
+                              ? selectedExercise.archivo_url[0] 
+                              : selectedExercise.archivo_url;
+                            
+                            if (!fileUrl) return;
+                            
+                            const fileKey = fileUrl.replace('/aws-s3/files/', '');
+                            const response = await apiGet(`/aws-s3/files/${fileKey}`) as {
+                              download_url: string;
+                              file_key: string;
+                              expires_in: number;
+                            };
+                            window.open(response.download_url, '_blank');
+                          } catch (error) {
+                            console.error('Error getting file URL:', error);
+                          }
                         }}
                       >
-                        <Download className="h-4 w-4 mr-1" />
-                        Descargar
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        Ver Archivo
                       </Button>
                     </div>
                   </div>
