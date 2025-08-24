@@ -276,6 +276,17 @@ const BancoEjercicios = () => {
     fetchModulePatientAssignments();
   }, []);
 
+  // Fetch all module exercises
+  const fetchModuleExercises = async () => {
+    try {
+      const data = (await apiGet("/modulo-ejercicios/")) as unknown as ModuleExercise[];
+      setModuleExercises(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error fetching module exercises:", error);
+      setModuleExercises([]);
+    }
+  };
+
   // Fetch module exercises for editing
   const fetchModuleExerciseRelationships = async (moduleId: number) => {
     try {
@@ -909,6 +920,8 @@ const BancoEjercicios = () => {
           .filter(assignment => assignment.ejercicio_id === exercise.id)
           .map(assignment => assignment.paciente_id);
         setSelectedPatients(assignedPatients);
+        // Fetch module exercises to show module assignments
+        fetchModuleExercises();
         setIsExerciseDetailOpen(true);
       }}
     >
@@ -946,6 +959,8 @@ const BancoEjercicios = () => {
                     .filter(assignment => assignment.ejercicio_id === exercise.id)
                     .map(assignment => assignment.paciente_id);
                   setSelectedPatients(assignedPatients);
+                  // Fetch module exercises to show module assignments
+                  fetchModuleExercises();
                   setIsExerciseDetailOpen(true);
                 }}
               >
@@ -1006,7 +1021,15 @@ const BancoEjercicios = () => {
   );
 
   const renderModuleCard = (module: Module) => (
-    <Card key={module.id} className="overflow-hidden">
+    <Card 
+      key={module.id} 
+      className="overflow-hidden h-48 cursor-pointer hover:shadow-md transition-shadow"
+      onClick={() => {
+        setSelectedModule(module);
+        fetchModuleExerciseRelationships(module.id);
+        setIsModuleDetailOpen(true);
+      }}
+    >
       <CardHeader className="p-4 bg-therapy-light-cream/30">
         <div className="flex justify-between items-start">
           <div className="flex items-center space-x-4">
@@ -1016,7 +1039,7 @@ const BancoEjercicios = () => {
             </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
               <Button variant="ghost" size="icon">
                 <MoreVertical className="h-4 w-4" />
               </Button>
@@ -1025,6 +1048,7 @@ const BancoEjercicios = () => {
               <DropdownMenuItem
                 onClick={() => {
                   setSelectedModule(module);
+                  fetchModuleExerciseRelationships(module.id);
                   setIsModuleDetailOpen(true);
                 }}
               >
@@ -1380,7 +1404,27 @@ const BancoEjercicios = () => {
                     const exercise = exercises.find(e => e.id === me.ejercicio_id);
                     return exercise ? (
                       <div key={me.ejercicio_id} className="flex items-center justify-between p-2 border rounded">
-                        <div>
+                        <div 
+                          className="cursor-pointer flex-1"
+                          onClick={() => {
+                            setSelectedExercise(exercise);
+                            setNewExercise({
+                              titulo: exercise.titulo,
+                              descripcion: exercise.descripcion || "",
+                              categoria: exercise.categoria || "",
+                              archivo_url: exercise.archivo_url || [],
+                              archivo_ids: [],
+                            });
+                            // Pre-populate selected patients for this exercise
+                            const assignedPatients = exercisePatientAssignments
+                              .filter(assignment => assignment.ejercicio_id === exercise.id)
+                              .map(assignment => assignment.paciente_id);
+                            setSelectedPatients(assignedPatients);
+                            // Fetch module exercises to show module assignments
+                            fetchModuleExercises();
+                            setIsExerciseDetailOpen(true);
+                          }}
+                        >
                           <p className="text-sm font-medium">{exercise.titulo}</p>
                           {exercise.categoria && (
                             <p className="text-xs text-gray-500">{exercise.categoria}</p>
