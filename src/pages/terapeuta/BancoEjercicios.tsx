@@ -276,6 +276,17 @@ const BancoEjercicios = () => {
     fetchModulePatientAssignments();
   }, []);
 
+  // Fetch all module exercises
+  const fetchModuleExercises = async () => {
+    try {
+      const data = (await apiGet("/modulo-ejercicios/")) as unknown as ModuleExercise[];
+      setModuleExercises(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error fetching module exercises:", error);
+      setModuleExercises([]);
+    }
+  };
+
   // Fetch module exercises for editing
   const fetchModuleExerciseRelationships = async (moduleId: number) => {
     try {
@@ -909,6 +920,8 @@ const BancoEjercicios = () => {
           .filter(assignment => assignment.ejercicio_id === exercise.id)
           .map(assignment => assignment.paciente_id);
         setSelectedPatients(assignedPatients);
+        // Fetch module exercises to show module assignments
+        fetchModuleExercises();
         setIsExerciseDetailOpen(true);
       }}
     >
@@ -946,6 +959,8 @@ const BancoEjercicios = () => {
                     .filter(assignment => assignment.ejercicio_id === exercise.id)
                     .map(assignment => assignment.paciente_id);
                   setSelectedPatients(assignedPatients);
+                  // Fetch module exercises to show module assignments
+                  fetchModuleExercises();
                   setIsExerciseDetailOpen(true);
                 }}
               >
@@ -1006,7 +1021,15 @@ const BancoEjercicios = () => {
   );
 
   const renderModuleCard = (module: Module) => (
-    <Card key={module.id} className="overflow-hidden">
+    <Card 
+      key={module.id} 
+      className="overflow-hidden h-48 cursor-pointer hover:shadow-md transition-shadow"
+      onClick={() => {
+        setSelectedModule(module);
+        fetchModuleExerciseRelationships(module.id);
+        setIsModuleDetailOpen(true);
+      }}
+    >
       <CardHeader className="p-4 bg-therapy-light-cream/30">
         <div className="flex justify-between items-start">
           <div className="flex items-center space-x-4">
@@ -1016,7 +1039,7 @@ const BancoEjercicios = () => {
             </div>
           </div>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
               <Button variant="ghost" size="icon">
                 <MoreVertical className="h-4 w-4" />
               </Button>
@@ -1025,6 +1048,7 @@ const BancoEjercicios = () => {
               <DropdownMenuItem
                 onClick={() => {
                   setSelectedModule(module);
+                  fetchModuleExerciseRelationships(module.id);
                   setIsModuleDetailOpen(true);
                 }}
               >
@@ -1032,7 +1056,8 @@ const BancoEjercicios = () => {
                 <span>Ver detalles</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setSelectedModule(module);
                   setNewModule({
                     titulo: module.titulo,
@@ -1052,7 +1077,8 @@ const BancoEjercicios = () => {
                 <span>Editar</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setModuleToDelete(module.id);
                   setIsDeleteModuleDialogOpen(true);
                 }}
@@ -1233,34 +1259,7 @@ const BancoEjercicios = () => {
                             Asignado: {new Date(assignment.asignado_en).toLocaleDateString()}
                           </p>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={async () => {
-                            try {
-                              await apiDelete(`/paciente-ejercicios/${assignment.paciente_id}/${assignment.ejercicio_id}`);
-                              setExercisePatientAssignments(
-                                exercisePatientAssignments.filter(
-                                  a => !(a.paciente_id === assignment.paciente_id && a.ejercicio_id === assignment.ejercicio_id)
-                                )
-                              );
-                              toast({
-                                title: "Éxito",
-                                description: "Ejercicio desasignado del paciente correctamente.",
-                              });
-                            } catch (error) {
-                              console.error("Error removing exercise from patient:", error);
-                              toast({
-                                title: "Error",
-                                description: "No se pudo desasignar el ejercicio del paciente.",
-                                variant: "destructive",
-                              });
-                            }
-                          }}
-                          className="flex-shrink-0"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+
                       </div>
                     ) : null;
                   })}
@@ -1279,14 +1278,7 @@ const BancoEjercicios = () => {
                     return module ? (
                       <div key={me.modulo_id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-2 border rounded gap-2">
                         <span className="text-sm min-w-0 flex-1 overflow-hidden truncate">{module.titulo}</span>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRemoveExerciseFromModule(me.modulo_id, me.ejercicio_id)}
-                          className="flex-shrink-0"
-                        >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+
                   </div>
                     ) : null;
                   })}
@@ -1324,33 +1316,7 @@ const BancoEjercicios = () => {
                             Asignado: {new Date(assignment.asignado_en).toLocaleDateString()}
                           </p>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={async () => {
-                            try {
-                              await apiDelete(`/paciente-modulos/${assignment.paciente_id}/${assignment.modulo_id}`);
-                              setModulePatientAssignments(
-                                modulePatientAssignments.filter(
-                                  a => !(a.paciente_id === assignment.paciente_id && a.modulo_id === assignment.modulo_id)
-                                )
-                              );
-                              toast({
-                                title: "Éxito",
-                                description: "Módulo desasignado del paciente correctamente.",
-                              });
-                            } catch (error) {
-                              console.error("Error removing module from patient:", error);
-                              toast({
-                                title: "Error",
-                                description: "No se pudo desasignar el módulo del paciente.",
-                                variant: "destructive",
-                              });
-                            }
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+
                       </div>
                     ) : null;
                   })}
@@ -1362,16 +1328,6 @@ const BancoEjercicios = () => {
             <div>
               <div className="flex justify-between items-center mb-2">
                 <h3 className="text-sm font-semibold break-words">Ejercicios asignados</h3>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    // TODO: Implement add exercise to module
-                  }}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Añadir ejercicio
-                </Button>
               </div>
               <div className="space-y-2">
                 {moduleExercises
@@ -1380,19 +1336,32 @@ const BancoEjercicios = () => {
                     const exercise = exercises.find(e => e.id === me.ejercicio_id);
                     return exercise ? (
                       <div key={me.ejercicio_id} className="flex items-center justify-between p-2 border rounded">
-                        <div>
+                        <div 
+                          className="cursor-pointer flex-1"
+                          onClick={() => {
+                            setSelectedExercise(exercise);
+                            setNewExercise({
+                              titulo: exercise.titulo,
+                              descripcion: exercise.descripcion || "",
+                              categoria: exercise.categoria || "",
+                              archivo_url: exercise.archivo_url || [],
+                              archivo_ids: [],
+                            });
+                            // Pre-populate selected patients for this exercise
+                            const assignedPatients = exercisePatientAssignments
+                              .filter(assignment => assignment.ejercicio_id === exercise.id)
+                              .map(assignment => assignment.paciente_id);
+                            setSelectedPatients(assignedPatients);
+                            // Fetch module exercises to show module assignments
+                            fetchModuleExercises();
+                            setIsExerciseDetailOpen(true);
+                          }}
+                        >
                           <p className="text-sm font-medium">{exercise.titulo}</p>
                           {exercise.categoria && (
                             <p className="text-xs text-gray-500">{exercise.categoria}</p>
                           )}
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRemoveExerciseFromModule(me.modulo_id, me.ejercicio_id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
                       </div>
                     ) : null;
                   })}

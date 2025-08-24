@@ -1096,7 +1096,7 @@ export default function EjerciciosSugeridos() {
               </div>
 
               {/* File Section */}
-              {selectedExercise.archivo_url && (
+              {selectedExercise.archivo_url && selectedExercise.archivo_url.length > 0 && selectedExercise.archivo_url !== '' && (
                 <div className="border rounded-lg p-4 bg-gray-50">
                   <h4 className="font-medium mb-3 flex items-center gap-2">
                     <File className="h-4 w-4" />
@@ -1176,7 +1176,7 @@ export default function EjerciciosSugeridos() {
               </div>
 
               {/* Empty State for No File */}
-              {!selectedExercise.archivo_url && (
+              {(!selectedExercise.archivo_url || selectedExercise.archivo_url.length === 0 || selectedExercise.archivo_url === '') && (
                 <div className="text-center py-4 text-muted-foreground">
                   <File className="h-8 w-8 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">
