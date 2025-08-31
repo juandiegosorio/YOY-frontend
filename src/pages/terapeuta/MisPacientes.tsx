@@ -37,10 +37,12 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Patient, PatientFrontend, UnifiedPatient, CreateUnifiedPatientRequest, PatientCreationResponse } from '@/types/patient';
 import InvitePatientModal from "@/components/InvitePatientModal";
+import { COUNTRY_CODES } from "@/constants/countryCodes";
 
 const MisPacientes = () => {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -94,6 +96,8 @@ const MisPacientes = () => {
   const [loading, setLoading] = useState(true);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isCreatingPatient, setIsCreatingPatient] = useState(false);
+  const [countryCode, setCountryCode] = useState('+57'); // Default to Colombia
+  const [phoneNumber, setPhoneNumber] = useState('');
   // Removed WhatsApp test dialog state
 
   useEffect(() => {
@@ -177,7 +181,7 @@ const MisPacientes = () => {
 
   const handleAddPatient = async () => {
     // Validation for required fields only
-    if (!newPatient.nombre?.trim() || !newPatient.apellido?.trim() || !newPatient.email?.trim() || !newPatient.telefono?.trim()) {
+    if (!newPatient.nombre?.trim() || !newPatient.apellido?.trim() || !newPatient.email?.trim() || !phoneNumber?.trim()) {
       toast.error("Error de validación", {
         description: "Por favor, rellena todos los campos obligatorios (nombre, apellido, email y teléfono).",
       });
@@ -260,7 +264,8 @@ const MisPacientes = () => {
     }
 
     // Phone format validation (comprehensive)
-    const cleanPhone = newPatient.telefono.replace(/[\s\-\(\)]/g, '');
+    const fullPhoneNumber = countryCode + phoneNumber;
+    const cleanPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
     
     // Check minimum length first (at least 7 digits for a valid phone number)
     if (cleanPhone.length < 7) {
@@ -270,22 +275,25 @@ const MisPacientes = () => {
       return;
     }
     
-    // Check maximum length (no more than 16 digits including country code)
-    if (cleanPhone.length > 16) {
+    // Check maximum length (no more than 12 digits for the number part)
+    if (cleanPhone.length > 12) {
       toast.error("Error de validación", {
         description: "El número de teléfono es demasiado largo.",
       });
       return;
     }
     
-    // Validate phone format
-    const phoneRegex = /^[\+]?[1-9][\d]{6,15}$/;
+    // Validate phone format (only digits after country code)
+    const phoneRegex = /^[1-9][\d]{6,11}$/;
     if (!phoneRegex.test(cleanPhone)) {
       toast.error("Error de validación", {
-        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
+        description: "Por favor, ingresa un número de teléfono válido. Solo números, sin el código de país.",
       });
       return;
     }
+
+    // Update newPatient with the complete phone number
+    newPatient.telefono = fullPhoneNumber;
 
     if (!user || !user.id) {
       toast.error("Error de Autenticación", {
@@ -389,6 +397,8 @@ const MisPacientes = () => {
         fecha_nacimiento: '',
         whatsapp_mensajeria_consentimiento: false,
       });
+      setCountryCode('+57');
+      setPhoneNumber('');
 
       // Note: Patient list will be refreshed when credentials dialog is closed
       
@@ -719,14 +729,39 @@ const MisPacientes = () => {
                </div>
                <div className="space-y-1">
                  <Label htmlFor="telefono" className="break-words">Teléfono *</Label>
-                 <Input
-                   id="telefono"
-                   type="tel"
-                   value={newPatient.telefono}
-                   onChange={(e) => setNewPatient({ ...newPatient, telefono: e.target.value })}
-                   placeholder="+1234567890"
-                   required
-                 />
+                 <div className="flex gap-2">
+                   <Select value={countryCode} onValueChange={setCountryCode}>
+                     <SelectTrigger className="w-32">
+                       <SelectValue placeholder="País" />
+                     </SelectTrigger>
+                     <SelectContent className="max-h-[200px] overflow-y-auto">
+                       {COUNTRY_CODES.map((country) => (
+                         <SelectItem key={country.code} value={country.code}>
+                           <span className="flex items-center gap-2">
+                             <span>{country.flag}</span>
+                             <span>{country.code}</span>
+                           </span>
+                         </SelectItem>
+                       ))}
+                     </SelectContent>
+                   </Select>
+                   <Input
+                     id="telefono"
+                     type="tel"
+                     value={phoneNumber}
+                     onChange={(e) => {
+                       // Only allow digits
+                       const value = e.target.value.replace(/\D/g, '');
+                       setPhoneNumber(value);
+                     }}
+                     placeholder="1234567890"
+                     className="flex-1"
+                     required
+                   />
+                 </div>
+                 <p className="text-xs text-gray-500">
+                   Número completo: {countryCode}{phoneNumber}
+                 </p>
                </div>
                
                {/* Personal Information Section */}
