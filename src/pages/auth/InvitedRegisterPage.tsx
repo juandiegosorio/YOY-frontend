@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { createAuthFetchHeaders } from "@/lib/api";
 import { PasswordInput } from "@/components/ui/password-input";
 import { validatePassword } from "@/utils/passwordValidation";
+import { COUNTRY_CODES } from "@/constants/countryCodes";
 
 interface ValidationResponse {
   valid: boolean;
@@ -65,6 +66,9 @@ export default function InvitedRegisterPage() {
     password: ''
   });
 
+  const [countryCode, setCountryCode] = useState('+57'); // Default to Mexico
+  const [phoneNumber, setPhoneNumber] = useState('');
+
   const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
@@ -105,7 +109,7 @@ export default function InvitedRegisterPage() {
     e.preventDefault();
 
     // Validation for required fields
-    if (!formData.nombre?.trim() || !formData.apellido?.trim() || !formData.telefono?.trim() || !formData.password) {
+    if (!formData.nombre?.trim() || !formData.apellido?.trim() || !phoneNumber?.trim() || !formData.password) {
       toast.error("Por favor completa todos los campos requeridos (nombre, apellido, teléfono y contraseña)");
       return;
     }
@@ -122,7 +126,8 @@ export default function InvitedRegisterPage() {
     }
 
     // Phone format validation (comprehensive)
-    const cleanPhone = formData.telefono.replace(/[\s\-\(\)]/g, '');
+    const fullPhoneNumber = countryCode + phoneNumber;
+    const cleanPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
     
     // Check minimum length first (at least 7 digits for a valid phone number)
     if (cleanPhone.length < 7) {
@@ -132,22 +137,25 @@ export default function InvitedRegisterPage() {
       return;
     }
     
-    // Check maximum length (no more than 16 digits including country code)
-    if (cleanPhone.length > 16) {
+    // Check maximum length (no more than 12 digits for the number part)
+    if (cleanPhone.length > 12) {
       toast.error("Error de validación", {
         description: "El número de teléfono es demasiado largo.",
       });
       return;
     }
     
-    // Validate phone format
-    const phoneRegex = /^[\+]?[1-9][\d]{6,15}$/;
+    // Validate phone format (only digits after country code)
+    const phoneRegex = /^[1-9][\d]{6,11}$/;
     if (!phoneRegex.test(cleanPhone)) {
       toast.error("Error de validación", {
-        description: "Por favor, ingresa un número de teléfono válido. Debe contener solo números, puede incluir + al inicio.",
+        description: "Por favor, ingresa un número de teléfono válido. Solo números, sin el código de país.",
       });
       return;
     }
+
+    // Update formData with the complete phone number
+    formData.telefono = fullPhoneNumber;
 
     // Age validation
     if (formData.edad !== null && formData.edad < 0) {
@@ -279,14 +287,39 @@ export default function InvitedRegisterPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="telefono">Teléfono *</Label>
-                <Input
-                  id="telefono"
-                  type="tel"
-                  value={formData.telefono}
-                  onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                  placeholder="+1234567890"
-                  required
-                />
+                <div className="flex gap-2">
+                  <Select value={countryCode} onValueChange={setCountryCode}>
+                    <SelectTrigger className="w-32">
+                      <SelectValue placeholder="País" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[200px] overflow-y-auto">
+                      {COUNTRY_CODES.map((country) => (
+                        <SelectItem key={country.code} value={country.code}>
+                          <span className="flex items-center gap-2">
+                            <span>{country.flag}</span>
+                            <span>{country.code}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    id="telefono"
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => {
+                      // Only allow digits
+                      const value = e.target.value.replace(/\D/g, '');
+                      setPhoneNumber(value);
+                    }}
+                    placeholder="1234567890"
+                    className="flex-1"
+                    required
+                  />
+                </div>
+                <p className="text-xs text-gray-500">
+                  Número completo: {countryCode}{phoneNumber}
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
