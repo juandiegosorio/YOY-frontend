@@ -16,6 +16,7 @@ import { COUNTRY_CODES } from "@/constants/countryCodes";
 interface ValidationResponse {
   valid: boolean;
   email: string;
+  phone_number?: string;
   therapist_name: string;
   message: string;
 }
@@ -25,6 +26,7 @@ interface RegistrationData {
   nombre: string;
   apellido: string;
   telefono: string;
+  email?: string;
   edad: number | null;
   fecha_nacimiento: string | null;
   estado_civil: string | null;
@@ -66,8 +68,9 @@ export default function InvitedRegisterPage() {
     password: ''
   });
 
-  const [countryCode, setCountryCode] = useState('+57'); // Default to Mexico
+  const [countryCode, setCountryCode] = useState('+57'); // Default to Colombia
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [emailInput, setEmailInput] = useState(''); // For WhatsApp invitations
 
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -108,54 +111,69 @@ export default function InvitedRegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const isWhatsAppInvitation = !!invitationDetails?.phone_number;
+    
     // Validation for required fields
-    if (!formData.nombre?.trim() || !formData.apellido?.trim() || !phoneNumber?.trim() || !formData.password) {
-      toast.error("Por favor completa todos los campos requeridos (nombre, apellido, teléfono y contraseña)");
-      return;
+    if (isWhatsAppInvitation) {
+      if (!formData.nombre?.trim() || !formData.apellido?.trim() || !emailInput?.trim() || !formData.password) {
+        toast.error("Por favor completa todos los campos requeridos (nombre, apellido, email y contraseña)");
+        return;
+      }
+    } else {
+      if (!formData.nombre?.trim() || !formData.apellido?.trim() || !phoneNumber?.trim() || !formData.password) {
+        toast.error("Por favor completa todos los campos requeridos (nombre, apellido, teléfono y contraseña)");
+        return;
+      }
     }
 
-    // Email validation (email comes from invitation, but validate format)
+    // Email validation
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    const cleanEmail = invitationDetails?.email?.trim().toLowerCase() || '';
+    const emailToValidate = isWhatsAppInvitation ? emailInput : invitationDetails?.email || '';
+    const cleanEmail = emailToValidate.trim().toLowerCase();
     
     if (!emailRegex.test(cleanEmail)) {
       toast.error("Error de validación", {
-        description: "El email de la invitación no es válido.",
+        description: "Por favor ingresa un email válido.",
       });
       return;
     }
 
-    // Phone format validation (comprehensive)
-    const fullPhoneNumber = countryCode + phoneNumber;
-    const cleanPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
-    
-    // Check minimum length first (at least 7 digits for a valid phone number)
-    if (cleanPhone.length < 7) {
-      toast.error("Error de validación", {
-        description: "El número de teléfono debe tener al menos 7 dígitos.",
-      });
-      return;
-    }
-    
-    // Check maximum length (no more than 12 digits for the number part)
-    if (cleanPhone.length > 12) {
-      toast.error("Error de validación", {
-        description: "El número de teléfono es demasiado largo.",
-      });
-      return;
-    }
-    
-    // Validate phone format (only digits after country code)
-    const phoneRegex = /^[1-9][\d]{6,11}$/;
-    if (!phoneRegex.test(cleanPhone)) {
-      toast.error("Error de validación", {
-        description: "Por favor, ingresa un número de teléfono válido. Solo números, sin el código de país.",
-      });
-      return;
-    }
+    // Phone validation only for email invitations
+    if (!isWhatsAppInvitation) {
+      const fullPhoneNumber = countryCode + phoneNumber;
+      const cleanPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
+      
+      // Check minimum length first (at least 7 digits for a valid phone number)
+      if (cleanPhone.length < 7) {
+        toast.error("Error de validación", {
+          description: "El número de teléfono debe tener al menos 7 dígitos.",
+        });
+        return;
+      }
+      
+      // Check maximum length (no more than 12 digits for the number part)
+      if (cleanPhone.length > 12) {
+        toast.error("Error de validación", {
+          description: "El número de teléfono es demasiado largo.",
+        });
+        return;
+      }
+      
+      // Validate phone format (only digits after country code)
+      const phoneRegex = /^[1-9][\d]{6,11}$/;
+      if (!phoneRegex.test(cleanPhone)) {
+        toast.error("Error de validación", {
+          description: "Por favor, ingresa un número de teléfono válido. Solo números, sin el código de país.",
+        });
+        return;
+      }
 
-    // Update formData with the complete phone number
-    formData.telefono = fullPhoneNumber;
+      // Update formData with the complete phone number
+      formData.telefono = fullPhoneNumber;
+    } else {
+      // For WhatsApp invitations, use the phone from invitation
+      formData.telefono = invitationDetails?.phone_number || '';
+    }
 
     // Age validation
     if (formData.edad !== null && formData.edad < 0) {
@@ -182,6 +200,11 @@ export default function InvitedRegisterPage() {
     if (formData.password !== confirmPassword) {
       toast.error("Las contraseñas no coinciden");
       return;
+    }
+
+    // Add email to form data for WhatsApp invitations
+    if (isWhatsAppInvitation) {
+      formData.email = emailInput;
     }
 
     setIsSubmitting(true);
@@ -258,7 +281,11 @@ export default function InvitedRegisterPage() {
             <CardDescription className="text-center">
               Has sido invitado(a) por <strong>{invitationDetails.therapist_name}</strong> a unirte a YOY.
               <br />
-              Email: <strong>{invitationDetails.email}</strong>
+              {invitationDetails.phone_number ? (
+                <>Teléfono: <strong>{invitationDetails.phone_number}</strong></>
+              ) : (
+                <>Email: <strong>{invitationDetails.email}</strong></>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -285,42 +312,63 @@ export default function InvitedRegisterPage() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="telefono">Teléfono *</Label>
-                <div className="flex gap-2">
-                  <Select value={countryCode} onValueChange={setCountryCode}>
-                    <SelectTrigger className="w-32">
-                      <SelectValue placeholder="País" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-[200px] overflow-y-auto">
-                      {COUNTRY_CODES.map((country) => (
-                        <SelectItem key={country.code} value={country.code}>
-                          <span className="flex items-center gap-2">
-                            <span>{country.flag}</span>
-                            <span>{country.code}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {/* Show phone field for email invitations, email field for WhatsApp invitations */}
+              {invitationDetails.phone_number ? (
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email *</Label>
                   <Input
-                    id="telefono"
-                    type="tel"
-                    value={phoneNumber}
-                    onChange={(e) => {
-                      // Only allow digits
-                      const value = e.target.value.replace(/\D/g, '');
-                      setPhoneNumber(value);
-                    }}
-                    placeholder="1234567890"
-                    className="flex-1"
+                    id="email"
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="tu@email.com"
                     required
                   />
+                  <p className="text-xs text-gray-500">
+                    Tu teléfono ya está registrado: {invitationDetails.phone_number}
+                  </p>
                 </div>
-                <p className="text-xs text-gray-500">
-                  Número completo: {countryCode}{phoneNumber}
-                </p>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="telefono">Teléfono *</Label>
+                  <div className="flex gap-2">
+                    <Select value={countryCode} onValueChange={setCountryCode}>
+                      <SelectTrigger className="w-32">
+                        <SelectValue placeholder="País" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[200px] overflow-y-auto">
+                        {COUNTRY_CODES.map((country) => (
+                          <SelectItem key={country.code} value={country.code}>
+                            <span className="flex items-center gap-2">
+                              <span>{country.flag}</span>
+                              <span>{country.code}</span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      id="telefono"
+                      type="tel"
+                      value={phoneNumber}
+                      onChange={(e) => {
+                        // Only allow digits
+                        const value = e.target.value.replace(/\D/g, '');
+                        setPhoneNumber(value);
+                      }}
+                      placeholder="1234567890"
+                      className="flex-1"
+                      required
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Número completo: {countryCode}{phoneNumber}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Tu email ya está registrado: {invitationDetails.email}
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
