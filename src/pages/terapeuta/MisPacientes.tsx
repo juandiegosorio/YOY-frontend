@@ -322,7 +322,7 @@ const MisPacientes = () => {
       // Create unified patient data
       const unifiedPatientData: CreateUnifiedPatientRequest = {
         // Required fields
-        email: cleanPatientData.email,
+        email: cleanPatientData.email.toLowerCase(),
         telefono_paciente: cleanPatientData.telefono,
         
         // Patient personal information
