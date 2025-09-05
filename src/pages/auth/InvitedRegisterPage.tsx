@@ -204,7 +204,7 @@ export default function InvitedRegisterPage() {
 
     // Add email to form data for WhatsApp invitations
     if (isWhatsAppInvitation) {
-      formData.email = emailInput;
+      formData.email = emailInput.toLowerCase();
     }
 
     setIsSubmitting(true);
