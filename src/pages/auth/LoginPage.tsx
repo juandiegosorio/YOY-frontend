@@ -74,7 +74,7 @@ export default function LoginPage() {
         method: 'POST',
         headers: createAuthFetchHeaders(),
         body: JSON.stringify({
-          email,
+          email: email.toLowerCase(),
           contrasenia,
         }),
       });
