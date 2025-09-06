@@ -154,9 +154,7 @@ const PatientDetail = () => {
     titulo: "",
     descripcion: "",
     categoria: "",
-    archivo_url: "",
-    archivo_id: "",
-    archivo_nombre: "",
+    archivo_url: [] as string[],
   });
 
   // Module detail state
@@ -869,7 +867,7 @@ const PatientDetail = () => {
 
       toast.success("Ejercicio creado y asignado exitosamente");
       setIsCreateExerciseOpen(false);
-      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
+      setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: [] });
 
       // Refresh progress data
       refreshPatientProgress();
@@ -1242,9 +1240,7 @@ const PatientDetail = () => {
   const handleExerciseFileUploadComplete = (fileUrl: string, fileId: string, fileName: string) => {
     setNewExercise(prev => ({
       ...prev,
-      archivo_url: fileUrl,
-      archivo_id: fileId,
-      archivo_nombre: fileName
+      archivo_url: [fileUrl], // Convert single file to array
     }));
   };
 
@@ -4177,17 +4173,17 @@ const PatientDetail = () => {
                   disabled={false}
                   therapistId={user?.id}
                 />
-                {newExercise.archivo_url && (
+                {newExercise.archivo_url.length > 0 && (
                   <div className="mt-2 p-3 border rounded-md bg-gray-50">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2 min-w-0 flex-1">
                         <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                        <span className="text-sm font-medium truncate">{newExercise.archivo_nombre}</span>
+                        <span className="text-sm font-medium truncate">Archivo subido</span>
                       </div>
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setNewExercise({ ...newExercise, archivo_url: "", archivo_id: "", archivo_nombre: "" })}
+                        onClick={() => setNewExercise({ ...newExercise, archivo_url: [] })}
                         className="text-red-600 hover:text-red-800 flex-shrink-0"
                       >
                         <X className="h-4 w-4" />
@@ -4200,7 +4196,7 @@ const PatientDetail = () => {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => {
                 setIsCreateExerciseOpen(false);
-                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: "", archivo_id: "", archivo_nombre: "" });
+                setNewExercise({ titulo: "", descripcion: "", categoria: "", archivo_url: [] });
               }} className="flex-shrink-0">
                 Cancelar
               </Button>
@@ -4254,6 +4250,122 @@ const PatientDetail = () => {
               </Button>
               <Button type="submit" disabled={!selectedExercise} className="flex-shrink-0">
                 Asignar Ejercicio
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Module Dialog */}
+      <Dialog open={isCreateModuleOpen} onOpenChange={setIsCreateModuleOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
+          <DialogHeader>
+            <DialogTitle className="break-words">Crear Nuevo Módulo</DialogTitle>
+            <DialogDescription className="break-words">
+              Crea un nuevo módulo para asignar a este paciente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleCreateModule(); }}>
+            <div className="space-y-4 py-4 overflow-hidden">
+              <div className="space-y-2">
+                <Label htmlFor="create-module-titulo" className="break-words">Título *</Label>
+                <Input
+                  id="create-module-titulo"
+                  value={newModule.titulo}
+                  onChange={(e) => setNewModule({ ...newModule, titulo: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="create-module-descripcion" className="break-words">Descripción</Label>
+                <Textarea
+                  id="create-module-descripcion"
+                  value={newModule.descripcion}
+                  onChange={(e) => setNewModule({ ...newModule, descripcion: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="break-words">Ejercicios del Módulo</Label>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {availableExercises.map((exercise) => (
+                    <div key={exercise.id} className="flex items-center space-x-2">
+                      <Checkbox
+                        id={`exercise-${exercise.id}`}
+                        checked={selectedExercisesForModule.includes(exercise.id)}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setSelectedExercisesForModule([...selectedExercisesForModule, exercise.id]);
+                          } else {
+                            setSelectedExercisesForModule(selectedExercisesForModule.filter(id => id !== exercise.id));
+                          }
+                        }}
+                      />
+                      <Label htmlFor={`exercise-${exercise.id}`} className="text-sm break-words">
+                        {exercise.titulo}
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsCreateModuleOpen(false);
+                setNewModule({ titulo: "", descripcion: "" });
+                setSelectedExercisesForModule([]);
+              }} className="flex-shrink-0">
+                Cancelar
+              </Button>
+              <Button type="submit" className="flex-shrink-0">Crear Módulo</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Module Dialog */}
+      <Dialog open={isAssignModuleOpen} onOpenChange={setIsAssignModuleOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[600px] max-h-[80vh] overflow-y-auto mx-auto">
+          <DialogHeader>
+            <DialogTitle className="break-words">Asignar Módulo</DialogTitle>
+            <DialogDescription className="break-words">
+              Selecciona un módulo existente para asignar a este paciente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleAssignModule(); }}>
+            <div className="space-y-4 py-4 overflow-hidden">
+              <div className="space-y-2">
+                <Label htmlFor="assign-module" className="break-words">Seleccionar Módulo</Label>
+                <Select
+                  value={selectedModule}
+                  onValueChange={setSelectedModule}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona un módulo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableModules.map((module) => (
+                      <SelectItem key={module.id} value={module.id.toString()}>
+                        <div className="flex flex-col">
+                          <span className="font-medium">{module.titulo}</span>
+                          {module.descripcion && (
+                            <span className="text-xs text-gray-500">{module.descripcion}</span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                setIsAssignModuleOpen(false);
+                setSelectedModule("");
+              }} className="flex-shrink-0">
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={!selectedModule} className="flex-shrink-0">
+                Asignar Módulo
               </Button>
             </DialogFooter>
           </form>
