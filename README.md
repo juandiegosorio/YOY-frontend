@@ -1,73 +1,24 @@
-# Welcome to your Lovable project
+## YOY Frontend
 
-## Project info
+React + TypeScript app built with Vite, Tailwind CSS, and shadcn-ui. It implements authentication, role-based routing for therapist and patient dashboards, API clients, and a resumable S3 video upload flow with optional transcription.
 
-**URL**: https://lovable.dev/projects/53ae7a8e-ab31-4c85-a44a-e66bf069b3a1
+### Tech stack
 
-## How can I edit this code?
+- React 18 + TypeScript, Vite
+- Tailwind CSS + shadcn-ui (Radix UI)
+- React Router v6, TanStack Query
+- Axios/Fetch API wrappers
 
-There are several ways of editing your application.
+### Documentation
 
-**Use Lovable**
+- See `docs/ARCHITECTURE.md` for structure and providers
+- See `docs/ROUTING.md` for route map and guards
+- See `docs/AUTHENTICATION.md` for auth flow and storage
+- See `docs/API_CLIENT.md` for API usage
+- See `docs/VIDEO_UPLOAD.md` for S3 upload and transcription
+- See `docs/ENVIRONMENT.md` and `.env.example` for configuration
+- See `docs/DEPLOYMENT.md` for build/deploy notes
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/53ae7a8e-ab31-4c85-a44a-e66bf069b3a1) and start prompting.
+### License
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/53ae7a8e-ab31-4c85-a44a-e66bf069b3a1) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes it is!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+Proprietary – internal project documentation.
