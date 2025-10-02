@@ -39,6 +39,8 @@ interface VideoUploadProps {
   onUploadError?: (error: string) => void;
   onVideoUploaded?: (videoUrl: string, fileKey: string) => void;
   onStartBackgroundTranscription?: () => void; // New prop for background transcription
+  // Optional callback to report local file duration in minutes
+  onDurationComputed?: (minutes: number) => void;
   patientName?: string;
   sessionDate?: string;
   sessionNumber?: number;
@@ -85,6 +87,7 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
   onUploadError,
   onVideoUploaded,
   onStartBackgroundTranscription,
+  onDurationComputed,
   patientName = '',
   sessionDate = '',
   sessionNumber,
@@ -212,6 +215,29 @@ const VideoUpload = forwardRef<VideoUploadRef, VideoUploadProps>(({
 
     setSelectedFile(file);
     resetUploadState();
+
+    // Compute duration and notify parent (non-blocking)
+    if (typeof onDurationComputed === 'function') {
+      // Create off-DOM video to read metadata safely
+      try {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        const objectUrl = URL.createObjectURL(file);
+        const cleanup = () => {
+          try { URL.revokeObjectURL(objectUrl); } catch {}
+        };
+        video.onloadedmetadata = () => {
+          const seconds = typeof video.duration === 'number' && isFinite(video.duration) ? video.duration : 0;
+          cleanup();
+          const minutes = Math.round(seconds / 60);
+          try { onDurationComputed(minutes); } catch {}
+        };
+        video.onerror = () => {
+          cleanup();
+        };
+        video.src = objectUrl;
+      } catch {}
+    }
   };
 
   const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
