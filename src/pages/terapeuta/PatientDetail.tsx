@@ -122,6 +122,7 @@ const PatientDetail = () => {
   
   // Ref for video upload component
   const videoUploadRef = useRef<VideoUploadRef>(null);
+  const [videoDurationMinutes, setVideoDurationMinutes] = useState<number | null>(null);
   
   const [patient, setPatient] = useState<UnifiedPatient | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -715,6 +716,7 @@ const PatientDetail = () => {
         fecha: formatDateForAPI(fecha),
         video_url: videoUrl || undefined,
         transcripcion: transcriptPreview || undefined,
+        ...(videoDurationMinutes != null ? { duracion_minutos: videoDurationMinutes } : {}),
         num_voces: numSpeakers,
         analisis_ia: analysisPreview || undefined, // Include AI analysis if generated
         analisis_ia_paciente: patientAnalysisPreview || undefined, // Include patient AI analysis if provided
@@ -3019,6 +3021,7 @@ const PatientDetail = () => {
                     sessionDate={fecha}
                     sessionType={sessionType}
                     numSpeakers={numSpeakers}
+                    onDurationComputed={(m) => setVideoDurationMinutes(m)}
                     onUploadStart={handleVideoUploadStart}
                     onVideoUploaded={handleVideoUploaded}
                     onUploadComplete={handleVideoUploadComplete}

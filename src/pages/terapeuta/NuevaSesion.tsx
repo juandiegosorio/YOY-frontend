@@ -84,6 +84,7 @@ const NuevaSesion = () => {
   const [videoUrl, setVideoUrl] = useState<string>("");
   const [isVideoUploading, setIsVideoUploading] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [videoDurationMinutes, setVideoDurationMinutes] = useState<number | null>(null);
   const [transcriptPreview, setTranscriptPreview] = useState<string>("");
   const [isTranscriptLoading, setIsTranscriptLoading] = useState(false);
 
@@ -261,6 +262,7 @@ const NuevaSesion = () => {
         tipo_sesion: sessionType,
         video_url: videoUrl || undefined,
         transcripcion: transcriptPreview || undefined, // Include the transcript preview
+        ...(videoDurationMinutes != null ? { duracion_minutos: videoDurationMinutes } as any : {}),
         ...(sessionType === "psicoterapia" ? {
           notas: notasPsicoterapia,
           temas_importantes: temasImportantes
@@ -495,6 +497,7 @@ const NuevaSesion = () => {
                     onUploadStart={handleVideoUploadStart}
                     onUploadComplete={handleVideoUploadComplete}
                     onUploadError={handleVideoUploadError}
+                    onDurationComputed={(m) => setVideoDurationMinutes(m)}
                     disabled={loading}
                     therapistId={user?.id}
                     patientId={selectedPatient}
