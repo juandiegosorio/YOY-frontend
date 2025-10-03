@@ -442,9 +442,12 @@ export default function InvitedRegisterPage() {
                   <SelectContent>
                     <SelectItem value="primaria">Primaria</SelectItem>
                     <SelectItem value="secundaria">Bachillerato</SelectItem>
+                    <SelectItem value="pregrado">Pregrado</SelectItem>
                     <SelectItem value="licenciatura">Licenciatura</SelectItem>
                     <SelectItem value="maestria">Maestría</SelectItem>
                     <SelectItem value="doctorado">Doctorado</SelectItem>
+                    <SelectItem value="no_aplica">No aplica</SelectItem>
+
                   </SelectContent>
                 </Select>
               </div>
@@ -453,31 +456,52 @@ export default function InvitedRegisterPage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold">Historial Terapéutico</h3>
                 
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="ha_hecho_terapia"
-                    checked={formData.ha_hecho_terapia || false}
-                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_terapia: checked as boolean })}
-                  />
+                <div className="space-y-1">
                   <Label htmlFor="ha_hecho_terapia">He hecho terapia anteriormente</Label>
+                  <Select
+                    value={formData.ha_hecho_terapia === null ? undefined : (formData.ha_hecho_terapia ? 'si' : 'no')}
+                    onValueChange={(v) => setFormData({ ...formData, ha_hecho_terapia: v === 'si' ? true : v === 'no' ? false : null })}
+                  >
+                    <SelectTrigger id="ha_hecho_terapia">
+                      <SelectValue placeholder="Selecciona una opción" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="si">Sí</SelectItem>
+                      <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="ha_hecho_psicodelicos"
-                    checked={formData.ha_hecho_psicodelicos || false}
-                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_psicodelicos: checked as boolean })}
-                  />
+                <div className="space-y-1">
                   <Label htmlFor="ha_hecho_psicodelicos">He tenido experiencias con psicodélicos</Label>
+                  <Select
+                    value={formData.ha_hecho_psicodelicos === null ? undefined : (formData.ha_hecho_psicodelicos ? 'si' : 'no')}
+                    onValueChange={(v) => setFormData({ ...formData, ha_hecho_psicodelicos: v === 'si' ? true : v === 'no' ? false : null })}
+                  >
+                    <SelectTrigger id="ha_hecho_psicodelicos">
+                      <SelectValue placeholder="Selecciona una opción" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="si">Sí</SelectItem>
+                      <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="ha_hecho_constelaciones"
-                    checked={formData.ha_hecho_constelaciones || false}
-                    onCheckedChange={(checked) => setFormData({ ...formData, ha_hecho_constelaciones: checked as boolean })}
-                  />
+                <div className="space-y-1">
                   <Label htmlFor="ha_hecho_constelaciones">He participado en constelaciones familiares</Label>
+                  <Select
+                    value={formData.ha_hecho_constelaciones === null ? undefined : (formData.ha_hecho_constelaciones ? 'si' : 'no')}
+                    onValueChange={(v) => setFormData({ ...formData, ha_hecho_constelaciones: v === 'si' ? true : v === 'no' ? false : null })}
+                  >
+                    <SelectTrigger id="ha_hecho_constelaciones">
+                      <SelectValue placeholder="Selecciona una opción" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="si">Sí</SelectItem>
+                      <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
 
